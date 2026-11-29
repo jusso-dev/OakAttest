@@ -162,14 +162,12 @@ async function main() {
       });
   }
 
-  // eslint-disable-next-line no-console
   console.log(
     `[seed] Plans: ${PLAN_SPECS.length}, features: ${FEATURE_SPECS.length}. Catalogue seeded.`,
   );
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

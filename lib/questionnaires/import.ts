@@ -165,6 +165,7 @@ async function parseXlsx(buffer: Buffer): Promise<string[][]> {
       const body = match[2];
       const ref = /\br="([A-Z]+)\d+"/i.exec(attributes)?.[1] ?? '';
       const column = spreadsheetColumnIndex(ref);
+      if (column > 256) continue;
       const type = /\bt="([^"]+)"/i.exec(attributes)?.[1] ?? '';
       const raw = type === 'inlineStr'
         ? xmlText(body)
@@ -245,10 +246,17 @@ function xmlText(xml: string) {
     .trim();
 }
 
+function safeCodePoint(code: number): string {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+    return '';
+  }
+  return String.fromCodePoint(code);
+}
+
 function decodeXml(value: string) {
   return value
-    .replace(/&#(\d+);/g, (_match, decimal: string) => String.fromCodePoint(Number(decimal)))
-    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_match, decimal: string) => safeCodePoint(Number(decimal)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => safeCodePoint(Number.parseInt(hex, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&lt;/g, '<')

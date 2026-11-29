@@ -2,6 +2,7 @@
   <img src="public/oak-attest-mark.png" alt="OakAttest shield mark" width="72" />
   <h1>OakAttest</h1>
   <p><strong>Open-source IRAP assessment workspace for assessor firms and client organisations.</strong></p>
+  <p><a href="https://jusso-dev.github.io/OakAttest/">Documentation &amp; Product Showcase</a></p>
 </div>
 
 OakAttest is an open-source IRAP assessment workspace for ASD-registered assessor
@@ -415,7 +416,7 @@ npm run typecheck        # Run TypeScript without emitting
 npm test                 # Run Vitest
 npm run db:migrate       # Apply Drizzle migrations
 npm run db:seed          # Seed local development data
-npm run ism:import       # Import ISM controls from configured source
+npm run framework:import # Import framework controls from configured OSCAL source
 npm run screenshots:readme
 ```
 

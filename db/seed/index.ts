@@ -16,14 +16,12 @@ async function main() {
     sourceUrl: `file://${path}`,
     frameworkKey: 'ism',
   });
-  // eslint-disable-next-line no-console
   console.log(
     `[seed] Imported ${result.count} sample control(s) at revision ${result.revision}.`,
   );
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

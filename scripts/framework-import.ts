@@ -34,7 +34,6 @@ async function load(): Promise<{ data: unknown; sourceUrl: string }> {
 async function main() {
   const frameworkKey = arg('key') ?? 'ism';
   const { data, sourceUrl } = await load();
-  // eslint-disable-next-line no-console
   console.log(`[framework:${frameworkKey}] Importing from ${sourceUrl}…`);
   const result = await importFrameworkCatalogue({
     source: sourceUrl.startsWith('file://') ? 'file' : 'url',
@@ -42,14 +41,12 @@ async function main() {
     sourceUrl,
     frameworkKey,
   });
-  // eslint-disable-next-line no-console
   console.log(
     `[framework:${frameworkKey}] Imported ${result.count} control(s) at revision ${result.revision} (sha256 ${result.sourceSha256.slice(0, 12)}).`,
   );
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

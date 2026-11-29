@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import crypto from 'node:crypto';
 import { db } from '@/lib/db/client';
@@ -264,6 +264,7 @@ export async function finaliseEvidenceUpload(input: z.infer<typeof finaliseSchem
       sizeBytes: evidenceItems.sizeBytes,
       dataClassification: evidenceItems.dataClassification,
       quarantinedAt: evidenceItems.quarantinedAt,
+      storageVerifiedAt: evidenceItems.storageVerifiedAt,
     })
     .from(evidenceItems)
     .where(
@@ -276,6 +277,7 @@ export async function finaliseEvidenceUpload(input: z.infer<typeof finaliseSchem
     .limit(1);
   if (!item) throw new Error('Evidence not found');
   if (item.quarantinedAt) throw new Error('Evidence upload is quarantined and cannot be finalised.');
+  if (item.storageVerifiedAt) throw new Error('Evidence upload has already been finalised.');
   const [workspace] = await db
     .select({ classification: engagements.classification })
     .from(engagements)
@@ -322,7 +324,7 @@ export async function finaliseEvidenceUpload(input: z.infer<typeof finaliseSchem
   }
 
   await db.transaction(async (tx) => {
-    await tx
+    const [updated] = await tx
       .update(evidenceItems)
       .set({
         sha256: data.sha256.toLowerCase(),
@@ -342,8 +344,11 @@ export async function finaliseEvidenceUpload(input: z.infer<typeof finaliseSchem
           eq(evidenceItems.id, data.evidenceItemId),
           eq(evidenceItems.tenantId, tenantId),
           eq(evidenceItems.engagementId, data.engagementId),
+          isNull(evidenceItems.storageVerifiedAt),
         ),
-      );
+      )
+      .returning({ id: evidenceItems.id });
+    if (!updated) throw new Error('Evidence upload has already been finalised.');
     await tx.insert(auditLog).values({
       tenantId,
       engagementId: data.engagementId,

@@ -33,6 +33,6 @@ ASD-registered IRAP assessor firms, managed service providers (MSPs) onboarding 
 
 ## Contact
 
-Request access: hello@yumait.com.au
+Request access: hello@oak-attest.com
 
 OakAttest is a hosted, proprietary product. It is delivered as a managed service with invite-based access; deployments declare data residency and keep an append-only audit trail.

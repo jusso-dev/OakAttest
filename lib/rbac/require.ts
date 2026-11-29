@@ -103,7 +103,7 @@ export async function rolesForUser(ctx: AuthContext): Promise<Role[]> {
 //
 // OakAttest is free and open source. Subscription status does not gate writes.
 
-async function assertTenantIpAllowed(action: Action, tenantId: string): Promise<void> {
+export async function assertTenantIpAllowed(action: Action, tenantId: string): Promise<void> {
   const rows = await db
     .select({ cidr: tenantIpAllowlist.cidr })
     .from(tenantIpAllowlist)

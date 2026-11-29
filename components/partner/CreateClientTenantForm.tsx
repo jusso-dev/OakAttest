@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,6 +10,7 @@ import { createClientTenant } from '@/app/actions/partners';
 type PlanCode = 'ESSENTIAL' | 'PROFESSIONAL' | 'ENTERPRISE';
 
 export function CreateClientTenantForm({ partnerId }: { partnerId: string }) {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [abn, setAbn] = useState('');
   const [plan, setPlan] = useState<PlanCode | ''>('');
@@ -25,7 +27,8 @@ export function CreateClientTenantForm({ partnerId }: { partnerId: string }) {
         abn,
         planCode: plan === '' ? undefined : plan,
       });
-      window.location.assign('/partner');
+      router.push('/partner');
+      router.refresh();
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);

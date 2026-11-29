@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { eq, or } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { formatDate, formatDateTime } from '@/lib/timezone';
 import { certificationReports, tenantSigningKeys } from '@/db/schema/certification';
@@ -46,9 +46,12 @@ export default async function VerifyPage({
     .from(certificationReports)
     .leftJoin(
       tenantSigningKeys,
-      or(
-        eq(tenantSigningKeys.id, certificationReports.signingKeyId),
-        eq(tenantSigningKeys.fingerprint, certificationReports.signingKeyFingerprint),
+      and(
+        eq(tenantSigningKeys.tenantId, certificationReports.tenantId),
+        or(
+          eq(tenantSigningKeys.id, certificationReports.signingKeyId),
+          eq(tenantSigningKeys.fingerprint, certificationReports.signingKeyFingerprint),
+        ),
       ),
     )
     .where(eq(certificationReports.publicVerificationToken, token))
@@ -91,6 +94,8 @@ export default async function VerifyPage({
     .from(tenants)
     .where(eq(tenants.id, report.tenantId))
     .limit(1);
+
+  if (!engagement || !tenant) notFound();
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-6 py-16 text-slate-950">

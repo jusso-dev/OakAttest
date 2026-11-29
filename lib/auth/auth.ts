@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { passkey } from '@better-auth/passkey';
-import { admin, haveIBeenPwned, magicLink, oAuthProxy, twoFactor } from 'better-auth/plugins';
+import { admin, haveIBeenPwned, magicLink, twoFactor } from 'better-auth/plugins';
 import crypto from 'node:crypto';
 import { db } from '@/lib/db/client';
 import {
@@ -32,7 +32,21 @@ import { isPublicSignupEnabled } from '@/lib/auth/signup-policy';
 // Passkeys: @better-auth/passkey 1.7.1. Column credential_id is mapped as
 // credentialID to match the plugin field name.
 
-const secret = process.env.BETTER_AUTH_SECRET ?? 'dev-insecure-please-set-BETTER_AUTH_SECRET';
+function resolveAuthSecret(): string {
+  const configured = process.env.BETTER_AUTH_SECRET?.trim();
+  if (configured && configured.length >= 32) return configured;
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    throw new Error(
+      'BETTER_AUTH_SECRET must be set to at least 32 characters in production.',
+    );
+  }
+  return configured || 'dev-insecure-please-set-BETTER_AUTH_SECRET';
+}
+
+const secret = resolveAuthSecret();
 const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
 const ABSOLUTE_SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -178,7 +192,6 @@ export const auth = betterAuth({
       customPasswordCompromisedMessage:
         'This password has appeared in known data breaches. Choose another.',
     }),
-    oAuthProxy(),
     admin(),
     passkey({
       rpName: 'OakAttest',

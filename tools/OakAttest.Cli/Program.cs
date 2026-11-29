@@ -7,7 +7,7 @@ return await Cli.RunAsync(args);
 
 internal static class Cli
 {
-    private const string DefaultBaseUrl = "https://oakattest.yumait.au";
+    private const string DefaultBaseUrl = "http://localhost:3000";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -321,7 +321,7 @@ Usage:
   oakattest [global options] update assessment UUID --phase PHASE --status STATUS
 
 Global options:
-  --base-url URL       OakAttest origin (default: https://oakattest.yumait.au)
+  --base-url URL       OakAttest origin (default: http://localhost:3000)
   --config PATH        JSON config path (default: ~/.config/oakattest/config.json)
   --token-env NAME     Environment variable containing the MCP token (default: OAKATTEST_TOKEN)
   --json               Emit compact JSON to stdout

@@ -26,7 +26,7 @@ In OakAttest, sign in as a tenant owner and open **Tenant admin → Agent automa
 export OAKATTEST_TOKEN='oak_mcp_REDACTED'
 ```
 
-The base URL defaults to `https://oakattest.yumait.au`. Override it with `--base-url`, `OAKATTEST_BASE_URL`, or a config file. The default config path is `~/.config/oakattest/config.json`:
+The base URL defaults to `http://localhost:3000`. Override it with `--base-url`, `OAKATTEST_BASE_URL`, or a config file. The default config path is `~/.config/oakattest/config.json`:
 
 ```json
 {

@@ -10,13 +10,28 @@ import { tenantIpAllowlist } from '@/db/schema/auth';
 import { requireSession } from '@/lib/auth/session';
 import { requirePermission } from '@/lib/rbac/require';
 import { ACTIONS } from '@/lib/rbac/matrix';
+import { isValidIpv4Cidr } from '@/lib/security/ip-allowlist';
+
+function isSafeHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 const brandingSchema = z.object({
   tenantId: z.string().uuid(),
   productName: z.string().min(2).max(80).optional(),
   primaryColour: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   accentColour: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
-  logoUrl: z.string().url().optional().or(z.literal('')),
+  logoUrl: z
+    .string()
+    .refine((value) => value === '' || isSafeHttpUrl(value), {
+      message: 'Logo URL must start with https:// or http://',
+    })
+    .optional(),
 });
 
 export async function updateBranding(input: z.infer<typeof brandingSchema>) {
@@ -54,11 +69,12 @@ export async function updateBranding(input: z.infer<typeof brandingSchema>) {
   return { ok: true };
 }
 
-const cidrRegex = /^([0-9]{1,3}\.){3}[0-9]{1,3}(\/(3[0-2]|[12]?[0-9]))?$/;
-
 const ipSchema = z.object({
   tenantId: z.string().uuid(),
-  cidr: z.string().regex(cidrRegex, 'Use a CIDR like 203.0.113.0/24'),
+  cidr: z
+    .string()
+    .trim()
+    .refine(isValidIpv4Cidr, 'Use a valid IPv4 address or CIDR like 203.0.113.0/24'),
   description: z.string().max(200).optional(),
 });
 

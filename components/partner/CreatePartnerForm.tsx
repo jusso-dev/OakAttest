@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { createPartner } from '@/app/actions/partners';
 
 export function CreatePartnerForm() {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,8 @@ export function CreatePartnerForm() {
     setErr(null);
     try {
       await createPartner({ name, billingEmail: email || undefined });
-      window.location.assign('/partner');
+      router.push('/partner');
+      router.refresh();
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -32,7 +35,7 @@ export function CreatePartnerForm() {
           id="partnerName"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Yuma IT"
+          placeholder="Acme Assurance"
         />
       </div>
       <div className="space-y-1.5">
@@ -42,7 +45,7 @@ export function CreatePartnerForm() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="billing@yuma.example"
+          placeholder="billing@example.com"
         />
       </div>
       <Button variant="primary" disabled={busy || name.length < 2} onClick={submit}>

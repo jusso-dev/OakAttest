@@ -88,7 +88,12 @@ export function buildEvidenceKey(opts: {
   evidenceItemId: string;
   filename: string;
 }): string {
-  const safe = opts.filename.replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const basename = opts.filename.split(/[\\/]/).pop() ?? '';
+  const safe = basename
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/\.{2,}/g, '_')
+    .replace(/^[._-]+/, '')
+    .slice(0, 180) || 'evidence';
   return `tenants/${opts.tenantId}/engagements/${opts.engagementId}/evidence/${opts.evidenceItemId}/${safe}`;
 }
 

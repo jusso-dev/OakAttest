@@ -14,6 +14,7 @@ export type JobStatus = {
 
 const globalStatusesKey = '__oakattest_job_statuses__' as const;
 const globalTasksKey = '__oakattest_cron_tasks__' as const;
+const globalRunningKey = '__oakattest_running_jobs__' as const;
 
 type CronTask = ReturnType<typeof cron.schedule>;
 
@@ -42,6 +43,12 @@ function taskMap(): Map<string, CronTask> {
   return global[globalTasksKey];
 }
 
+function runningSet(): Set<string> {
+  const global = globalThis as unknown as Record<string, Set<string>>;
+  if (!global[globalRunningKey]) global[globalRunningKey] = new Set();
+  return global[globalRunningKey];
+}
+
 function ensureStatus(name: string, schedule: string) {
   const statuses = statusMap();
   const existing = statuses.get(name);
@@ -62,9 +69,13 @@ function ensureStatus(name: string, schedule: string) {
   return status;
 }
 
-async function runJob(jobName: string) {
+async function runJob(jobName: string): Promise<boolean> {
   const job = jobDefinitions.find((definition) => definition.name === jobName);
   if (!job) throw new Error(`Unknown job: ${jobName}`);
+
+  const running = runningSet();
+  if (running.has(job.name)) return false;
+  running.add(job.name);
 
   const status = ensureStatus(job.name, job.schedule);
   status.lastRunAt = new Date().toISOString();
@@ -86,7 +97,9 @@ async function runJob(jobName: string) {
     status.lastError = (err as Error).message;
   } finally {
     status.lastCompletedAt = new Date().toISOString();
+    running.delete(job.name);
   }
+  return true;
 }
 
 export function getJobStatuses(): JobStatus[] {

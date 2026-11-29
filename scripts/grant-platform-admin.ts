@@ -37,14 +37,12 @@ async function main() {
     .set({ role: revoke ? 'user' : 'admin' })
     .where(eq(users.id, user.id));
 
-  // eslint-disable-next-line no-console
   console.log(
     `[platform] ${revoke ? 'Revoked' : 'Granted'} platform superadmin for ${user.email}.`,
   );
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

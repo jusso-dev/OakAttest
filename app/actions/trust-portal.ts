@@ -447,10 +447,22 @@ export async function denyTrustPortalAccess(input: z.infer<typeof decideRequestS
     tenantId: context.tenantId,
     engagementId: data.engagementId,
   });
+  const [portal] = await db
+    .select({ id: trustPortals.id })
+    .from(trustPortals)
+    .where(and(eq(trustPortals.tenantId, context.tenantId), eq(trustPortals.engagementId, data.engagementId)))
+    .limit(1);
+  if (!portal) throw new Error('Trust Portal not found for this engagement.');
   const [request] = await db
     .select({ id: trustPortalAccessRequests.id, status: trustPortalAccessRequests.status })
     .from(trustPortalAccessRequests)
-    .where(and(eq(trustPortalAccessRequests.id, data.requestId), eq(trustPortalAccessRequests.tenantId, context.tenantId)))
+    .where(
+      and(
+        eq(trustPortalAccessRequests.id, data.requestId),
+        eq(trustPortalAccessRequests.tenantId, context.tenantId),
+        eq(trustPortalAccessRequests.portalId, portal.id),
+      ),
+    )
     .limit(1);
   if (!request) throw new Error('Access request not found.');
   if (request.status !== 'pending') throw new Error('Access request has already been decided.');
@@ -602,11 +614,23 @@ export async function revokeTrustPortalAccess(input: z.infer<typeof revokeGrantS
     tenantId: context.tenantId,
     engagementId: data.engagementId,
   });
+  const [portal] = await db
+    .select({ id: trustPortals.id })
+    .from(trustPortals)
+    .where(and(eq(trustPortals.tenantId, context.tenantId), eq(trustPortals.engagementId, data.engagementId)))
+    .limit(1);
+  if (!portal) throw new Error('Trust Portal not found for this engagement.');
   const now = new Date();
   const [grant] = await db
     .update(trustPortalAccessGrants)
     .set({ revokedAt: now, revokedBy: session.user.id })
-    .where(and(eq(trustPortalAccessGrants.id, data.grantId), eq(trustPortalAccessGrants.tenantId, context.tenantId)))
+    .where(
+      and(
+        eq(trustPortalAccessGrants.id, data.grantId),
+        eq(trustPortalAccessGrants.tenantId, context.tenantId),
+        eq(trustPortalAccessGrants.portalId, portal.id),
+      ),
+    )
     .returning({ id: trustPortalAccessGrants.id });
   if (!grant) throw new Error('Access grant not found.');
   await db.insert(auditLog).values({

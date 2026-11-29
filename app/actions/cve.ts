@@ -1,14 +1,14 @@
 'use server';
 
 import { z } from 'zod';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, max } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db/client';
 import { cveScans, cveScanFindings } from '@/db/schema/cve';
 import { engagements } from '@/db/schema/engagements';
 import { findings, findingControls } from '@/db/schema/findings';
-import { engagementControls } from '@/db/schema/frameworks';
+import { engagementControls, frameworkControls } from '@/db/schema/frameworks';
 import { auditLog } from '@/db/schema/audit';
 import { requireSession } from '@/lib/auth/session';
 import { requirePermission } from '@/lib/rbac/require';
@@ -111,8 +111,19 @@ export async function submitCveScan(input: z.infer<typeof submitSchema>) {
   // Find ISM controls related to patching/vulnerability management for the
   // auto-drafted observation links.
   const patchingControls = await db
-    .select({ id: engagementControls.id, frameworkControlId: engagementControls.frameworkControlId, controlId: engagementControls.controlId })
+    .select({
+      id: engagementControls.id,
+      frameworkControlId: engagementControls.frameworkControlId,
+      controlId: engagementControls.controlId,
+      topic: frameworkControls.topic,
+      section: frameworkControls.section,
+      description: frameworkControls.description,
+    })
     .from(engagementControls)
+    .innerJoin(
+      frameworkControls,
+      eq(frameworkControls.id, engagementControls.frameworkControlId),
+    )
     .where(
       and(
         eq(engagementControls.tenantId, tenantId),
@@ -120,7 +131,11 @@ export async function submitCveScan(input: z.infer<typeof submitSchema>) {
       ),
     );
   const patchingControlIds = patchingControls
-    .filter((c) => /patch|vulnerab/i.test(c.controlId))
+    .filter((c) =>
+      /patch|vulnerab/i.test(
+        `${c.controlId} ${c.topic ?? ''} ${c.section ?? ''} ${c.description ?? ''}`,
+      ),
+    )
     .map((c) => c.frameworkControlId);
 
   const signedHash = crypto
@@ -173,11 +188,11 @@ export async function submitCveScan(input: z.infer<typeof submitSchema>) {
     // findings. Promotion to non-conformance is a separate assessor action.
     if ((critical > 0 || high > 0) && patchingControlIds.length > 0) {
       const findingId = crypto.randomUUID();
-      const seq = await tx
-        .select()
+      const [{ maxSeq }] = await tx
+        .select({ maxSeq: max(findings.sequence) })
         .from(findings)
         .where(and(eq(findings.tenantId, tenantId), eq(findings.engagementId, data.engagementId)));
-      const sequence = seq.length + 1;
+      const sequence = (maxSeq ?? 0) + 1;
       const code = `FND-${String(sequence).padStart(3, '0')}`;
       await tx.insert(findings).values({
         id: findingId,

@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
 import crypto from 'node:crypto';
 import { db } from '@/lib/db/client';
 import { partners, partnerMembers } from '@/db/schema/partners';

@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db/client';
 import { engagements } from '@/db/schema/engagements';
 import { findings, findingControls } from '@/db/schema/findings';
-import { engagementControls } from '@/db/schema/frameworks';
+import { engagementControls, frameworkControls } from '@/db/schema/frameworks';
 import { auditLog } from '@/db/schema/audit';
 import { requireSession } from '@/lib/auth/session';
 import { requirePermission } from '@/lib/rbac/require';
@@ -53,8 +53,15 @@ export async function importVulnScan(input: z.infer<typeof importSchema>) {
     .select({
       id: engagementControls.frameworkControlId,
       controlId: engagementControls.controlId,
+      topic: frameworkControls.topic,
+      section: frameworkControls.section,
+      description: frameworkControls.description,
     })
     .from(engagementControls)
+    .innerJoin(
+      frameworkControls,
+      eq(frameworkControls.id, engagementControls.frameworkControlId),
+    )
     .where(
       and(
         eq(engagementControls.tenantId, tenantId),
@@ -62,17 +69,24 @@ export async function importVulnScan(input: z.infer<typeof importSchema>) {
       ),
     );
   const patchingIds = patching
-    .filter((c) => /patch|vulnerab/i.test(c.controlId))
+    .filter((c) =>
+      /patch|vulnerab/i.test(
+        `${c.controlId} ${c.topic ?? ''} ${c.section ?? ''} ${c.description ?? ''}`,
+      ),
+    )
     .map((c) => c.id);
 
   let drafted = 0;
   await db.transaction(async (tx) => {
+    const [{ maxV }] = await tx
+      .select({ maxV: max(findings.sequence) })
+      .from(findings)
+      .where(and(eq(findings.tenantId, tenantId), eq(findings.engagementId, data.engagementId)));
+    let nextSequence = (maxV ?? 0) + 1;
+
     for (const finding of [...critical, ...high]) {
-      const [{ maxV }] = await tx
-        .select({ maxV: max(findings.sequence) })
-        .from(findings)
-        .where(and(eq(findings.tenantId, tenantId), eq(findings.engagementId, data.engagementId)));
-      const sequence = (maxV ?? 0) + 1 + drafted;
+      const sequence = nextSequence;
+      nextSequence += 1;
       const code = `FND-${String(sequence).padStart(3, '0')}`;
       const findingId = crypto.randomUUID();
       await tx.insert(findings).values({

@@ -9,12 +9,17 @@ export type ExtractedPdf = {
   truncated: boolean;
 };
 
+const PDF_MAGIC = Buffer.from('%PDF-', 'ascii');
+
 export async function extractPdfText(file: File): Promise<ExtractedPdf> {
   if (file.size > MAX_PDF_BYTES) {
     throw new Error('PDF attachments are limited to 12 MB for Burl analysis.');
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (buffer.length < PDF_MAGIC.length || !buffer.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) {
+    throw new Error('The attached file does not have a valid PDF header.');
+  }
   const parser = new PDFParse({ data: buffer });
 
   try {

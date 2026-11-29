@@ -2,11 +2,12 @@
 
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { engagementControls, frameworkControls, frameworkImports } from '@/db/schema/frameworks';
+import { DEFAULT_FRAMEWORK_KEY, resolveFrameworkId } from '@/lib/frameworks/registry';
 import { requireSession } from '@/lib/auth/session';
 import { resolveActiveTenant } from '@/lib/auth/active-tenant';
 import { requirePlatformAdmin } from '@/lib/auth/platform';
@@ -144,10 +145,17 @@ export async function removeIsmRevision(
     const { session, tenantId } = await requireIsmAdmin();
     const data = removeSchema.parse({ revision: formData.get('revision') });
 
+    const ismFrameworkId = await resolveFrameworkId(DEFAULT_FRAMEWORK_KEY);
+
     const [{ value: references }] = await db
       .select({ value: count() })
       .from(engagementControls)
-      .where(eq(engagementControls.revision, data.revision));
+      .where(
+        and(
+          eq(engagementControls.frameworkId, ismFrameworkId),
+          eq(engagementControls.revision, data.revision),
+        ),
+      );
 
     if (references > 0) {
       return {
@@ -158,8 +166,24 @@ export async function removeIsmRevision(
 
     try {
       await db.transaction(async (tx) => {
-        await tx.delete(frameworkImports).where(eq(frameworkImports.revision, data.revision));
-        await tx.delete(frameworkControls).where(eq(frameworkControls.revision, data.revision));
+        await tx
+          .delete(frameworkImports)
+          .where(
+            and(
+              eq(frameworkImports.frameworkId, ismFrameworkId),
+              eq(frameworkImports.revision, data.revision),
+              isNull(frameworkImports.tenantId),
+            ),
+          );
+        await tx
+          .delete(frameworkControls)
+          .where(
+            and(
+              eq(frameworkControls.frameworkId, ismFrameworkId),
+              eq(frameworkControls.revision, data.revision),
+              isNull(frameworkControls.tenantId),
+            ),
+          );
       });
     } catch {
       return {

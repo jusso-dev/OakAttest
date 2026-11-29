@@ -1,6 +1,12 @@
-name: Publish static showcase
+name: Publish static docs
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "public/oak-attest-mark.png"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,13 +31,11 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Assemble static site
+      - name: Assemble static docs site
         run: |
-          cp -R site _site
-          # Keep screenshots in sync with the latest captures.
-          mkdir -p _site/assets/screenshots
-          cp docs/screenshots/*.png _site/assets/screenshots/ 2>/dev/null || true
-          cp public/oak-attest-mark.png public/oak-attest-logo-lockup.png _site/assets/ 2>/dev/null || true
+          cp -R docs _site
+          mkdir -p _site/assets
+          cp public/oak-attest-mark.png _site/assets/ 2>/dev/null || true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

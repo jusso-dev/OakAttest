@@ -35,7 +35,7 @@
     lightbox.hidden = false;
     document.body.style.overflow = 'hidden';
     lastFocus = document.activeElement;
-    closeBtn && closeBtn.focus();
+    if (closeBtn) closeBtn.focus();
   }
   function close() {
     lightbox.hidden = true;
@@ -60,7 +60,7 @@
   lightbox.addEventListener('click', (e) => {
     if (e.target === lightbox || e.target === lightboxImg) close();
   });
-  closeBtn && closeBtn.addEventListener('click', close);
+  if (closeBtn) closeBtn.addEventListener('click', close);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !lightbox.hidden) close();
   });

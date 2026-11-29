@@ -15,9 +15,19 @@ const NODE_STYLES: Record<
   boundary_box: { fill: '#f3f7f1', stroke: '#94a3b8', label: 'Boundary' },
 };
 
+const MAX_RENDER_DIMENSION = 4096;
+
 export async function renderBoundaryPng(graph: BoundaryGraph | null | undefined) {
   const svg = renderBoundarySvg(graph);
-  return sharp(Buffer.from(svg)).png().toBuffer();
+  return sharp(Buffer.from(svg), { limitInputPixels: MAX_RENDER_DIMENSION * MAX_RENDER_DIMENSION })
+    .resize({
+      width: MAX_RENDER_DIMENSION,
+      height: MAX_RENDER_DIMENSION,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .png()
+    .toBuffer();
 }
 
 export function renderBoundarySvg(graph: BoundaryGraph | null | undefined) {
@@ -30,8 +40,8 @@ export function renderBoundarySvg(graph: BoundaryGraph | null | undefined) {
 
   const bounds = computeBounds(nodes);
   const padding = 64;
-  const width = Math.max(900, Math.ceil(bounds.maxX - bounds.minX + padding * 2));
-  const height = Math.max(520, Math.ceil(bounds.maxY - bounds.minY + padding * 2));
+  const width = Math.min(MAX_RENDER_DIMENSION, Math.max(900, Math.ceil(bounds.maxX - bounds.minX + padding * 2)));
+  const height = Math.min(MAX_RENDER_DIMENSION, Math.max(520, Math.ceil(bounds.maxY - bounds.minY + padding * 2)));
   const offsetX = padding - bounds.minX;
   const offsetY = padding - bounds.minY;
   const byId = new Map(nodes.map((node) => [node.id, node]));

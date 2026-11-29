@@ -43,3 +43,7 @@ next-env.d.ts
 
 # Local-only docker overrides
 docker-compose.override.yml
+
+# .NET CLI build outputs
+tools/**/bin/
+tools/**/obj/

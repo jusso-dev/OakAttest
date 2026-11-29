@@ -106,7 +106,7 @@ export function SignUpForm() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="abn">ABN (optional)</Label>
-              <Input id="abn" inputMode="numeric" placeholder="62 684 389 839" {...register('abn')} />
+              <Input id="abn" inputMode="numeric" placeholder="51 824 753 556" {...register('abn')} />
               {errors.abn && <p className="text-xs text-red-700">{errors.abn.message}</p>}
             </div>
           </div>

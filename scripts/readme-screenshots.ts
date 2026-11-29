@@ -17,7 +17,7 @@ const persona = {
   email: `avery.lawson+readme-${runId}@example.test`,
   password: 'CorrectHorseBatteryStaple2026!',
   tenant: `Harbour Oak Assurance ${String(runId).slice(-4)}`,
-  tenantAbn: '62 684 389 839',
+  tenantAbn: '51 824 753 556',
   client: `Southern Cross Digital Health ${String(runId).slice(-4)}`,
   clientAbn: '53 004 085 616',
   clientContact: 'Morgan Reid',

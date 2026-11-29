@@ -15,9 +15,15 @@ import {
   TrustPortalAccessRequestEmail,
 } from './templates/TrustPortalAccess';
 
-const apiKey = process.env.PAPERBOY_API_KEY;
-const paperboyUrl = process.env.PAPERBOY_URL;
-const from = process.env.EMAIL_FROM ?? 'OakAttest <no-reply@oakattest.example>';
+const PAPERBOY_TIMEOUT_MS = 15_000;
+
+function readEmailConfig() {
+  return {
+    apiKey: process.env.PAPERBOY_API_KEY,
+    paperboyUrl: process.env.PAPERBOY_URL,
+    from: process.env.EMAIL_FROM ?? 'OakAttest <no-reply@oakattest.example>',
+  };
+}
 
 function htmlToText(html: string): string {
   return html
@@ -45,7 +51,7 @@ function sleep(ms: number) {
 function isRetryableNetworkError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const err = error as { name?: string; code?: string; cause?: { code?: string } };
-  if (err.name === 'AbortError' || err.name === 'TypeError') return true;
+  if (err.name === 'AbortError' || err.name === 'TimeoutError' || err.name === 'TypeError') return true;
   const code = err.code ?? err.cause?.code;
   return (
     code === 'ECONNRESET' ||
@@ -58,14 +64,17 @@ function isRetryableNetworkError(error: unknown): boolean {
   );
 }
 
-async function postPaperboy(payload: {
-  from: string;
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-}) {
-  const url = `${(paperboyUrl ?? '').replace(/\/+$/, '')}/api/v1/emails`;
+async function postPaperboy(
+  config: { apiKey: string; paperboyUrl: string },
+  payload: {
+    from: string;
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+  },
+) {
+  const url = `${config.paperboyUrl.replace(/\/+$/, '')}/api/v1/emails`;
   const idempotencyKey = crypto.randomUUID();
   const body = JSON.stringify(payload);
   const maxAttempts = 4;
@@ -76,11 +85,12 @@ async function postPaperboy(payload: {
       const response = await fetch(url, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${config.apiKey}`,
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
         },
         body,
+        signal: AbortSignal.timeout(PAPERBOY_TIMEOUT_MS),
       });
 
       if (response.ok) {
@@ -109,19 +119,22 @@ async function postPaperboy(payload: {
 }
 
 async function send(opts: { to: string; subject: string; react: ReactElement }) {
+  const { apiKey, paperboyUrl, from } = readEmailConfig();
   if (!apiKey || !paperboyUrl) {
-    // eslint-disable-next-line no-console
     console.info('[email:dev]', opts.subject, '->', opts.to);
     return;
   }
   const html = renderToStaticMarkup(opts.react);
-  await postPaperboy({
-    from,
-    to: opts.to,
-    subject: opts.subject,
-    html,
-    text: htmlToText(html),
-  });
+  await postPaperboy(
+    { apiKey, paperboyUrl },
+    {
+      from,
+      to: opts.to,
+      subject: opts.subject,
+      html,
+      text: htmlToText(html),
+    },
+  );
 }
 
 export async function sendPasswordResetEmail({ to, url }: { to: string; url: string }) {

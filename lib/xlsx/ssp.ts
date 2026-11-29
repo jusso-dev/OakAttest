@@ -244,7 +244,7 @@ function renderCell(cell: Cell, row: number, col: number) {
 function columnsFor(name: string) {
   const widths =
     name === 'Controls'
-      ? [16, 18, 18, 44, 60, 60]
+      ? [16, 18, 18, 44, 60, 60, 28, 28, 22, 44]
       : name === 'Overview'
         ? [28, 70]
         : name === 'People'
@@ -364,8 +364,10 @@ function columnName(col: number) {
   return value;
 }
 
-function escapeXml(value: string) {
+export function escapeXml(value: string) {
   return value
+    // Strip characters illegal in XML 1.0 (which otherwise corrupt Excel workbooks).
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

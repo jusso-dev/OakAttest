@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,22 @@ const schema = z.object({
   productName: z.string().min(2).max(80),
   primaryColour: z.string().regex(/^#[0-9a-f]{6}$/i),
   accentColour: z.string().regex(/^#[0-9a-f]{6}$/i),
-  logoUrl: z.string().url().optional().or(z.literal('')),
+  logoUrl: z
+    .string()
+    .refine(
+      (value) => {
+        if (!value) return true;
+        try {
+          const parsed = new URL(value);
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Use an https:// or http:// URL' },
+    )
+    .optional()
+    .or(z.literal('')),
 });
 
 type Values = z.infer<typeof schema>;
@@ -29,14 +44,14 @@ export function BrandingForm({
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
+    control,
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: initial });
 
-  const primary = watch('primaryColour');
-  const accent = watch('accentColour');
+  const primary = useWatch({ control, name: 'primaryColour' });
+  const accent = useWatch({ control, name: 'accentColour' });
 
   async function onSubmit(v: Values) {
     setServerError(null);

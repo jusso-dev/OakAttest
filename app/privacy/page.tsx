@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacy Policy · OakAttest",
   description:
-    "How Yuma IT Pty Ltd handles personal information for OakAttest under the Privacy Act 1988 and the Australian Privacy Principles.",
+    "How an OakAttest deployment handles personal information under the Privacy Act 1988 and the Australian Privacy Principles.",
 };
 
 export default function PrivacyPage() {
@@ -13,23 +13,21 @@ export default function PrivacyPage() {
       <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Privacy Policy</h1>
       <div className="mt-6 space-y-4 text-sm leading-6 text-slate-800">
         <p>
-          This Privacy Policy applies to all personal information collected by Yuma IT Pty
-          Ltd, ABN 62 684 389 839 (<strong>we</strong>, <strong>us</strong> or{" "}
-          <strong>our</strong>) through OakAttest. We are bound by the Privacy Act 1988
-          (Cth) and the Australian Privacy Principles.
+          This Privacy Policy describes how personal information is handled in this OakAttest
+          deployment (<strong>we</strong>, <strong>us</strong> or <strong>our</strong>) under
+          the Privacy Act 1988 (Cth) and the Australian Privacy Principles.
         </p>
         <p>
-          This page is public. It does not cover personal information that customers collect
-          or hold inside their own OakAttest deployments. Those customers are responsible
-          for their own privacy notices.
+          OakAttest is open-source, self-hosted assessment software. Each organisation operating
+          an OakAttest instance is responsible for its own deployment configuration, data
+          residency, subprocessors, and privacy notices.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">
-          1. What information do we collect?
+          1. What information is collected?
         </h2>
         <p>
-          The kind of Personal Information that we collect from you will depend on how you
-          use the product. The Personal Information which we collect and hold about you may
+          The kind of Personal Information collected depends on how you use the product. It may
           include: name, email address, organisation, role, authentication identifiers,
           tenant and workspace records, engagement, assessment, evidence files and metadata,
           findings, assessor notes, export records, audit logs (user ID, tenant or workspace
@@ -45,64 +43,59 @@ export default function PrivacyPage() {
           recorded in a material form or not. Sensitive Information includes racial or
           ethnic origin, political opinions, religious or philosophical beliefs, membership
           of a trade union or other professional body, criminal record or health
-          information. We do not ask you to provide Sensitive Information as a condition of
-          using OakAttest. Evidence or notes that a customer or assessor uploads may already
+          information. OakAttest does not ask you to provide Sensitive Information as a condition
+          of using the platform. Evidence or notes that a customer or assessor uploads may already
           contain it.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">
-          3. How we collect your Personal Information
+          3. How Personal Information is collected
         </h2>
         <p>
-          We may collect Personal Information from you whenever you input it into OakAttest
-          or provide it to us in any other way. We may collect cookies that keep you signed
-          in. We generally collect Personal Information from you only, but sometimes a third
-          party such as a tenant administrator may give it to us.
+          Personal Information is collected whenever you input it into OakAttest or provide it
+          to the deployment operator. Essential session cookies are used to keep you signed in.
+          Information is generally collected directly from you, or from a tenant administrator
+          who invites you to an organisation or engagement.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">4. Purpose of collection</h2>
         <p>
-          We collect Personal Information to operate OakAttest, provide support, secure the
-          service, maintain auditability, produce exports you request, and meet our legal,
-          accounting and record-keeping obligations. Final subprocessors, regions, and
-          support tooling must be listed before public submission. Expected categories
-          include Azure hosting, email delivery, logging or monitoring, and support tooling.
-          We will confirm the current list in writing on request. If you have asked us about
-          OakAttest, we may contact you about that request and about closely related
-          services. You can opt out by emailing hello@yumait.com.au.
+          Personal Information is collected to operate OakAttest, provide support, secure the
+          service, maintain auditability, produce exports you request, and meet legal,
+          accounting and record-keeping obligations. Your deployment operator manages any
+          configured infrastructure providers (such as database, object storage, email delivery,
+          or AI providers) and can confirm the active list on request.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">
-          5. Security, Access and correction
+          5. Security, access and correction
         </h2>
         <p>
-          We store your Personal Information in a way that reasonably protects it from
-          unauthorised access, misuse, modification or disclosure. Those steps include
-          tenant scoping, role-based access controls, audit logging, private evidence
-          storage, encryption in transit, and controlled downloads. Retention follows the
-          customer&apos;s tenant and assessment settings, support obligations, legal hold,
+          OakAttest includes technical safeguards to help protect Personal Information from
+          unauthorised access, misuse, modification or disclosure, including tenant scoping,
+          role-based access controls, append-only audit logging, private evidence storage,
+          encryption in transit, and controlled downloads. Retention follows the
+          organisation&apos;s tenant and assessment settings, support obligations, legal hold,
           and applicable law.
         </p>
         <p>
-          You may ask for access to the Personal Information we hold about you, or ask us to
-          correct or delete information we are not required to keep, by writing to
-          hello@yumait.com.au. There is no charge. We will respond within 30 days.
+          You may ask your deployment administrator or tenant owner for access to the Personal
+          Information held about you, or request correction or deletion of information not
+          required to be kept.
         </p>
         <p>
           If an eligible data breach occurs (unauthorised access, disclosure or loss of
-          personal information that is likely to result in serious harm), we will notify
-          affected individuals and the Office of the Australian Information Commissioner as
-          soon as practicable, as required by the Notifiable Data Breaches scheme. We do not
-          notify every security incident.
+          personal information that is likely to result in serious harm), the deployment
+          operator is responsible for notifying affected individuals and the Office of the
+          Australian Information Commissioner as required by the Notifiable Data Breaches scheme.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">6. Complaint procedure</h2>
         <p>
-          If you have a complaint concerning the manner in which we maintain the privacy of
-          your Personal Information, please contact us at hello@yumait.com.au. We will
-          acknowledge your complaint within five business days and give you a written
-          response within 30 days. If you remain dissatisfied, you may refer the matter to
-          the Office of the Australian Information Commissioner at{" "}
+          If you have a complaint concerning the manner in which your Personal Information is
+          handled, please contact your deployment administrator first. If you remain
+          dissatisfied, you may refer the matter to the Office of the Australian Information
+          Commissioner at{" "}
           <a className="underline" href="https://www.oaic.gov.au/privacy/privacy-complaints">
             https://www.oaic.gov.au/privacy/privacy-complaints
           </a>{" "}
@@ -111,26 +104,27 @@ export default function PrivacyPage() {
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">7. Overseas transfer</h2>
         <p>
-          OakAttest SaaS is intended to run in publisher-controlled Azure infrastructure.
-          Final subprocessors and regions must be listed before public submission. We will
-          confirm the current position in writing on request. We will not name a country
-          here that we have not confirmed. Where Personal Information is handled outside
-          Australia we take reasonable steps to ensure the recipient handles it consistently
-          with the Australian Privacy Principles. We remain accountable for that disclosure.
+          Data residency and cross-border disclosure depend on where the deployment operator
+          hosts OakAttest and any configured external services. Where Personal Information is
+          handled outside Australia, the operator must take reasonable steps to ensure the
+          recipient handles it consistently with the Australian Privacy Principles.
         </p>
 
         <h2 className="pt-2 text-lg font-semibold text-slate-900">
-          8. How to contact us about privacy
+          8. Privacy enquiries
         </h2>
         <p>
-          If you have any queries, or if you seek access to your Personal Information, or if
-          you have a complaint about our privacy practices, you can contact us through:{" "}
-          <a className="underline" href="mailto:hello@yumait.com.au">
-            hello@yumait.com.au
+          For privacy enquiries about data held in this instance, contact your organisation or
+          deployment administrator. For security vulnerabilities in the OakAttest software itself,
+          report them via{" "}
+          <a
+            className="underline"
+            href="https://github.com/jusso-dev/OakAttest/security/advisories/new"
+          >
+            GitHub Security Advisories
           </a>
           .
         </p>
-        <p>Last Updated: 20 August 2026</p>
         <p>
           <Link className="underline" href="/signin">
             Sign in

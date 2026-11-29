@@ -41,15 +41,15 @@ export function ProvisionPartnerForm() {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="ppName">MSP name</Label>
-          <Input id="ppName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Yuma IT" />
+          <Input id="ppName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Assurance" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ppOwner">Owner email</Label>
-          <Input id="ppOwner" type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="owner@yuma.example" />
+          <Input id="ppOwner" type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="owner@example.com" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ppBilling">Billing email (optional)</Label>
-          <Input id="ppBilling" type="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} placeholder="billing@yuma.example" />
+          <Input id="ppBilling" type="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} placeholder="billing@example.com" />
         </div>
       </div>
       <Button variant="primary" disabled={busy || name.length < 2 || !ownerEmail} onClick={submit}>

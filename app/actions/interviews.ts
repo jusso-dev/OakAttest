@@ -11,6 +11,7 @@ import { auditLog } from '@/db/schema/audit';
 import { requireSession } from '@/lib/auth/session';
 import { requirePermission } from '@/lib/rbac/require';
 import { ACTIONS } from '@/lib/rbac/matrix';
+import { escapeIcsText } from '@/lib/security/ics';
 
 async function tenantForEngagement(engagementId: string): Promise<string> {
   const [row] = await db
@@ -175,9 +176,9 @@ export async function generateInterviewIcs(opts: {
     `DTSTAMP:${dt(new Date())}`,
     `DTSTART:${dt(start)}`,
     `DTEND:${dt(end)}`,
-    `SUMMARY:${i.title.replace(/\n/g, ' ')}`,
-    `DESCRIPTION:${(i.purpose ?? '').replace(/\n/g, '\\n')}`,
-    i.location ? `LOCATION:${i.location}` : '',
+    `SUMMARY:${escapeIcsText(i.title.replace(/[\r\n]+/g, ' '))}`,
+    `DESCRIPTION:${escapeIcsText(i.purpose ?? '')}`,
+    i.location ? `LOCATION:${escapeIcsText(i.location.replace(/[\r\n]+/g, ' '))}` : '',
     'END:VEVENT',
     'END:VCALENDAR',
   ]

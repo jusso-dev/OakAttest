@@ -26,7 +26,8 @@ export function withTenant<T extends SQL>(tenantId: string, tenantColumn: SQL, e
 // pass a `ScopedContext`; the wrapper exposes the underlying client so the
 // caller can build queries, but the convention is to always include
 // `eq(<table>.tenantId, ctx.tenantId)` in every predicate.
-export function scopedDb(_ctx: ScopedContext) {
+export function scopedDb(ctx: ScopedContext) {
+  void ctx;
   return { db, schema };
 }
 
