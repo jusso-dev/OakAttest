@@ -325,7 +325,7 @@ into the fresh database before running migrations or seed scripts:
 
 ```bash
 docker compose up -d --wait postgres
-docker compose exec -T postgres pg_restore --exit-on-error -U postgres -d oakattest < "$HOME/oakattest-pg16.dump"
+docker compose exec -T postgres pg_restore --single-transaction -U postgres -d oakattest < "$HOME/oakattest-pg16.dump"
 ```
 
 Start a fresh local environment:
