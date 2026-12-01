@@ -310,7 +310,25 @@ Prerequisites:
 - Docker
 - npm
 
-Start a local environment:
+**Upgrading an existing PostgreSQL 16 development database.** Before switching
+branches or recreating the container, stop application writes and take a backup
+with the PostgreSQL 16 service still running:
+
+```bash
+docker compose exec -T postgres pg_dump -U postgres -d oakattest -Fc > "$HOME/oakattest-pg16.dump"
+```
+
+Keep the dump outside the repository. PostgreSQL 19 uses a new named volume,
+so the PostgreSQL 16 volume stays available for rollback. After switching to
+this version, start PostgreSQL 19 and wait for it to become healthy. Restore
+into the fresh database before running migrations or seed scripts:
+
+```bash
+docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore --exit-on-error -U postgres -d oakattest < "$HOME/oakattest-pg16.dump"
+```
+
+Start a fresh local environment:
 
 ```bash
 cp .env.example .env
