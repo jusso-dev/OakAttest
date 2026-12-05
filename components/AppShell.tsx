@@ -9,6 +9,7 @@ import {
   ScrollText,
   Palette,
   Globe,
+  KeyRound,
   CalendarCheck,
   Database,
   Bot,
@@ -134,6 +135,7 @@ export function AppShell({
           <SidebarLink href="/admin/audit" icon={ScrollText} label="Audit log" collapsed={linkCollapsed} />
           <SidebarLink href="/admin/branding" icon={Palette} label="Branding" collapsed={linkCollapsed} />
           <SidebarLink href="/admin/ip-allowlist" icon={Globe} label="IP allowlist" collapsed={linkCollapsed} />
+          <SidebarLink href="/admin/sso" icon={KeyRound} label="Enterprise SSO" collapsed={linkCollapsed} />
         </>
       )}
     </nav>

@@ -211,6 +211,13 @@
       "when": 1790001700000,
       "tag": "0029_security_wins",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790001800000,
+      "tag": "0030_enterprise_sso",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,8 @@ export const tenants = pgTable(
     securityPolicy: jsonb('security_policy').$type<{
       mfaMode?: 'optional' | 'assessor_required' | 'all_users_required';
       mfaGracePeriodDays?: number;
+      trustIdpMfa?: boolean;
+      ssoEnforced?: boolean;
     }>(),
     compliancePolicy: jsonb('compliance_policy').$type<{
       reassessmentMonths?: Partial<Record<string, number>>;

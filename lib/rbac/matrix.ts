@@ -51,6 +51,7 @@ export const ACTIONS = {
   tenantViewMembers: 'tenant:view_members',
   tenantManageBranding: 'tenant:manage_branding',
   tenantManageIpAllowlist: 'tenant:manage_ip_allowlist',
+  tenantManageSso: 'tenant:manage_sso',
   tenantManageIsm: 'tenant:manage_ism',
   frameworkPackManage: 'framework_pack:manage',
 
@@ -156,6 +157,7 @@ export const PERMISSIONS: Record<Action, Allow> = {
   [ACTIONS.tenantViewMembers]: ['tenant_owner', 'assessor_admin'],
   [ACTIONS.tenantManageBranding]: ['tenant_owner'],
   [ACTIONS.tenantManageIpAllowlist]: ['tenant_owner'],
+  [ACTIONS.tenantManageSso]: ['tenant_owner'],
   [ACTIONS.tenantManageIsm]: ['tenant_owner', 'assessor_admin'],
   [ACTIONS.frameworkPackManage]: ['tenant_owner', 'assessor_admin'],
 

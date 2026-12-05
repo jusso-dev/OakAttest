@@ -91,6 +91,10 @@ export const sessions = pgTable(
     // Active tenant for this session. Set when the user picks a tenant via the
     // command palette; RBAC lookups derive from this.
     activeTenantId: uuid('active_tenant_id'),
+    // Authentication method used to establish this session ('password',
+    // 'passkey', 'magic_link', 'sso_saml', 'sso_oidc', 'break_glass').
+    authMethod: text('auth_method').notNull().default('password'),
+    ssoProviderId: text('sso_provider_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -207,5 +211,46 @@ export const trustedDevices = pgTable(
   (t) => [
     index('trusted_devices_user_idx').on(t.userId),
     uniqueIndex('trusted_devices_user_fingerprint_uq').on(t.userId, t.fingerprint),
+  ],
+);
+
+// Enterprise SSO providers (SAML 2.0 & OIDC) managed per tenant.
+// Compatible with @better-auth/sso schema mapping while adding enterprise
+// security controls (allowed domain list, SSO-only enforcement, JIT policy,
+// group-to-role mapping, IdP MFA trust, and X.509 certificate expiry tracking).
+// Carries `tenant_id` so Postgres RLS isolates providers per tenant.
+export const ssoProviders = pgTable(
+  'sso_providers',
+  {
+    id: uuidv7(),
+    providerId: text('provider_id').notNull(),
+    tenantId: uuid('tenant_id').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    issuer: text('issuer').notNull(),
+    domain: text('domain').notNull(),
+    allowedDomains: jsonb('allowed_domains').$type<string[]>().notNull().default([]),
+    domainVerified: boolean('domain_verified').notNull().default(false),
+    protocol: text('protocol').notNull().default('saml'),
+    displayName: text('display_name').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    enforceSso: boolean('enforce_sso').notNull().default(false),
+    jitProvisioning: boolean('jit_provisioning').notNull().default(false),
+    defaultRole: text('default_role').notNull().default('none'),
+    groupClaim: text('group_claim').notNull().default('groups'),
+    groupRoleMapping: jsonb('group_role_mapping')
+      .$type<Record<string, 'tenant_owner' | 'assessor_admin'>>()
+      .notNull()
+      .default({}),
+    trustIdpMfa: boolean('trust_idp_mfa').notNull().default(false),
+    oidcConfig: text('oidc_config'),
+    samlConfig: text('saml_config'),
+    certExpiresAt: timestamp('cert_expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('sso_providers_provider_id_uq').on(t.providerId),
+    index('sso_providers_tenant_idx').on(t.tenantId),
+    index('sso_providers_domain_idx').on(t.domain),
   ],
 );

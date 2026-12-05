@@ -173,6 +173,14 @@ export default async function AdminPage({
           >
             Set up MFA
           </a>
+          {canManageTenant && (
+            <a
+              href="/admin/sso"
+              className="ml-2 inline-flex h-9 items-center justify-center rounded-md border border-[var(--field-border)] bg-[var(--panel-surface)] px-4 text-sm font-medium text-slate-900 hover:bg-[var(--oak-mist)]"
+            >
+              Configure Enterprise SSO (SAML / OIDC)
+            </a>
+          )}
         </CardContent>
       </Card>
 
@@ -180,8 +188,9 @@ export default async function AdminPage({
         <CardHeader>
           <CardTitle>Certification signing</CardTitle>
           <CardDescription>
-            Optionally register an AWS KMS asymmetric RSA signing key for certification bundles.
-            Without a tenant key, OakAttest uses the deployment-managed signing secret.
+            Optionally register an AWS KMS or Azure Key Vault asymmetric RSA signing key for
+            certification bundles. Without a tenant key, OakAttest uses the deployment-managed
+            signing secret.
           </CardDescription>
         </CardHeader>
         <CardContent>
