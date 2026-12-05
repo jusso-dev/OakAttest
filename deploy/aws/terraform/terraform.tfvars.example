@@ -1,0 +1,37 @@
+# Example customer-tenant AWS deployment in Sydney (ap-southeast-2)
+# with private ALB, S3 Object Lock + SSE-KMS, asymmetric KMS certification
+# signing, and AWS IAM Identity Center SAML 2.0 SSO enforced.
+
+name_prefix         = "oakattest"
+environment         = "prod"
+aws_region          = "ap-southeast-2"
+vpc_id              = "vpc-0123456789abcdef0"
+alb_subnet_ids      = ["subnet-priv-a", "subnet-priv-b"]
+app_subnet_ids      = ["subnet-app-a", "subnet-app-b"]
+db_subnet_ids       = ["subnet-db-a", "subnet-db-b"]
+internal_alb        = true
+alb_ingress_cidrs   = ["10.0.0.0/8"]
+app_domain          = "irap.customer.gov.au"
+acm_certificate_arn = "arn:aws:acm:ap-southeast-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+
+# Mirror the verified GHCR digest into the customer's private ECR for supply-chain control.
+container_image = "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/oakattest:main"
+
+enable_s3_object_lock = true
+enable_bedrock        = false
+air_gapped            = true
+
+# Enterprise SAML 2.0 SSO (AWS IAM Identity Center)
+sso_enforce_only                       = true
+sso_break_glass_emails                 = "breakglass@assessor-firm.com.au"
+sso_bootstrap_enabled                  = true
+sso_bootstrap_provider_id              = "aws-iam-identity-center"
+sso_bootstrap_protocol                 = "saml"
+sso_bootstrap_display_name             = "AWS IAM Identity Center"
+sso_bootstrap_domains                  = "customer.gov.au,assessor-firm.com.au"
+sso_bootstrap_saml_metadata_xml_base64 = "" # base64 -w0 idp-metadata.xml
+sso_bootstrap_jit_provisioning         = true
+sso_bootstrap_default_role             = "none"
+sso_bootstrap_group_claim              = "groups"
+sso_bootstrap_group_role_mapping_json  = "{\"IRAP-Owners\":\"tenant_owner\",\"IRAP-Assessors\":\"assessor_admin\"}"
+sso_bootstrap_trust_idp_mfa            = true

@@ -1,8 +1,15 @@
 # Infrastructure
 
-OakAttest is distributed as an open-source product. Operators choose where to
-host the application, database, object storage, backups, and logs. Do not treat
-this document as a hosted-service residency guarantee.
+OakAttest is distributed as an open-source product. Operators and IRAP assessor
+firms can deploy it directly inside a customer's **AWS account** or **Azure
+subscription** so assessment data never leaves the customer boundary. See:
+
+- [Enterprise Customer-Tenant Deployment Guide (AWS & Azure)](ENTERPRISE_DEPLOYMENT.md)
+- [Enterprise SSO (SAML 2.0 & OIDC) Guide](SSO_SAML.md)
+- [AWS Customer-Tenant Terraform Module](../deploy/aws/terraform/README.md)
+- [Azure Customer-Tenant Bicep Stack](../deploy/azure/bicep/README.md)
+
+Do not treat this document as a hosted-service residency guarantee.
 
 ## Example Region Profile
 
