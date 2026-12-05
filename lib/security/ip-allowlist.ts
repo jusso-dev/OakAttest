@@ -48,11 +48,45 @@ export function ipAllowed(ip: string | null | undefined, cidrs: readonly string[
   return cidrs.some((cidr) => ipMatchesCidr(ip, cidr));
 }
 
-export function clientIpFromHeaders(headerList: { get(name: string): string | null }): string | null {
-  const cfIp = headerList.get('cf-connecting-ip')?.trim();
-  if (cfIp) return normalizeClientIp(cfIp);
-  const forwarded = headerList.get('x-forwarded-for') ?? headerList.get('x-real-ip');
-  if (!forwarded) return null;
-  const first = forwarded.split(',')[0]?.trim() ?? '';
-  return first ? normalizeClientIp(first) : null;
+/**
+ * Extracts the client IP from reverse-proxy headers.
+ *
+ * When `trustedProxyCount` (or `TRUSTED_PROXY_COUNT` env var, e.g. `1` behind
+ * AWS ALB / Azure Application Gateway / Azure Container Apps Ingress) is > 0,
+ * selects the hop immediately before the trusted proxies from the RIGHT of
+ * `X-Forwarded-For` so an untrusted client cannot spoof the leftmost entry.
+ */
+export function clientIpFromHeaders(
+  headerList: { get(name: string): string | null },
+  options?: { trustedProxyCount?: number; trustCloudflareHeader?: boolean },
+): string | null {
+  const envProxyCount = Number.parseInt(process.env.TRUSTED_PROXY_COUNT ?? '0', 10);
+  const trustedProxyCount =
+    options?.trustedProxyCount ?? (Number.isFinite(envProxyCount) && envProxyCount > 0 ? envProxyCount : 0);
+  const trustCloudflare =
+    options?.trustCloudflareHeader ??
+    (trustedProxyCount === 0 && process.env.TRUST_CLOUDFLARE_HEADERS !== 'false');
+
+  if (trustCloudflare) {
+    const cfIp = headerList.get('cf-connecting-ip')?.trim();
+    if (cfIp) return normalizeClientIp(cfIp);
+  }
+
+  const forwarded = headerList.get('x-forwarded-for');
+  if (forwarded) {
+    const hops = forwarded
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    if (hops.length > 0) {
+      if (trustedProxyCount > 0) {
+        const index = Math.max(0, hops.length - trustedProxyCount);
+        return normalizeClientIp(hops[index]);
+      }
+      return normalizeClientIp(hops[0]);
+    }
+  }
+
+  const realIp = headerList.get('x-real-ip')?.trim();
+  return realIp ? normalizeClientIp(realIp) : null;
 }

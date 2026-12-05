@@ -5,11 +5,48 @@ import {
   SignCommand,
   type KMSClientConfig,
 } from '@aws-sdk/client-kms';
+import { CryptographyClient, KeyClient } from '@azure/keyvault-keys';
+import { DefaultAzureCredential } from '@azure/identity';
 
 export const KMS_SIGNATURE_ALGORITHM = 'RSASSA_PSS_SHA_256';
 export const KMS_REPORT_ALGORITHM = 'aws-kms-rsa-pss-sha256';
+export const AZURE_KV_REPORT_ALGORITHM = 'azure-keyvault-rsa-pss-sha256';
 export const MANAGED_HMAC_REPORT_ALGORITHM = 'managed-hmac-sha256';
 export const DEV_REPORT_ALGORITHM = 'hmac-sha256-dev';
+
+export const AWS_KMS_KEY_ARN_REGEX = /^arn:[^:]+:kms:[^:]+:\d{12}:key\/[0-9a-fA-F-]{36}$/;
+export const AZURE_KEYVAULT_KEY_URL_REGEX =
+  /^https:\/\/[a-zA-Z0-9-]+\.(?:vault|managedhsm)\.(?:azure\.net|azure\.us|azure\.cn)\/keys\/[a-zA-Z0-9-]+(?:\/[a-zA-Z0-9]+)?$/;
+
+export type CloudSigningKeyProvider = 'aws_kms' | 'azure_keyvault';
+
+export function detectCloudSigningKeyProvider(
+  keyIdentifier: string,
+): CloudSigningKeyProvider | null {
+  if (AWS_KMS_KEY_ARN_REGEX.test(keyIdentifier)) return 'aws_kms';
+  if (AZURE_KEYVAULT_KEY_URL_REGEX.test(keyIdentifier)) return 'azure_keyvault';
+  return null;
+}
+
+export function parseAzureKeyVaultKeyUrl(keyUrl: string): {
+  vaultUrl: string;
+  keyName: string;
+  keyVersion?: string;
+} {
+  if (!AZURE_KEYVAULT_KEY_URL_REGEX.test(keyUrl)) {
+    throw new Error('Enter a valid Azure Key Vault key URL (https://<vault>.vault.azure.net/keys/<name>/<version>).');
+  }
+  const parsed = new URL(keyUrl);
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  // /keys/<keyName>[/<keyVersion>]
+  const keyName = segments[1];
+  const keyVersion = segments[2];
+  return {
+    vaultUrl: parsed.origin,
+    keyName,
+    keyVersion,
+  };
+}
 
 export type SignatureResult = {
   signatureValue: string;
@@ -29,8 +66,8 @@ export type SigningKey = {
 };
 
 export type CertificationSigner = {
-  getPublicKey(kmsKeyArn: string): Promise<string>;
-  sign(kmsKeyArn: string, payload: Buffer): Promise<string>;
+  getPublicKey(keyIdentifier: string): Promise<string>;
+  sign(keyIdentifier: string, payload: Buffer): Promise<string>;
 };
 
 export type SignatureVerification = {
@@ -70,6 +107,54 @@ export class AwsKmsCertificationSigner implements CertificationSigner {
   }
 }
 
+export class AzureKeyVaultCertificationSigner implements CertificationSigner {
+  private readonly credential = new DefaultAzureCredential();
+
+  async getPublicKey(keyUrl: string): Promise<string> {
+    const { vaultUrl, keyName, keyVersion } = parseAzureKeyVaultKeyUrl(keyUrl);
+    const client = new KeyClient(vaultUrl, this.credential);
+    const key = await client.getKey(keyName, { version: keyVersion });
+    const jwk = key.key;
+    if (!jwk || !jwk.n || !jwk.e) {
+      throw new Error('Azure Key Vault key did not return RSA public key material.');
+    }
+    const pubKey = crypto.createPublicKey({
+      key: {
+        kty: 'RSA',
+        n: Buffer.from(jwk.n).toString('base64url'),
+        e: Buffer.from(jwk.e).toString('base64url'),
+      },
+      format: 'jwk',
+    });
+    return pubKey.export({ type: 'spki', format: 'pem' }).toString();
+  }
+
+  async sign(keyUrl: string, payload: Buffer): Promise<string> {
+    parseAzureKeyVaultKeyUrl(keyUrl);
+    const cryptoClient = new CryptographyClient(keyUrl, this.credential);
+    const result = await cryptoClient.signData('PS256', payload);
+    if (!result.result) throw new Error('Azure Key Vault did not return a signature.');
+    return Buffer.from(result.result).toString('base64');
+  }
+}
+
+function defaultSignerForKey(keyIdentifier: string): {
+  signer: CertificationSigner;
+  reportAlgorithm: string;
+} {
+  const provider = detectCloudSigningKeyProvider(keyIdentifier);
+  if (provider === 'azure_keyvault') {
+    return {
+      signer: new AzureKeyVaultCertificationSigner(),
+      reportAlgorithm: AZURE_KV_REPORT_ALGORITHM,
+    };
+  }
+  return {
+    signer: new AwsKmsCertificationSigner(),
+    reportAlgorithm: KMS_REPORT_ALGORITHM,
+  };
+}
+
 export async function signCertificationBundle(opts: {
   tenantId: string;
   bundleHash: string;
@@ -78,17 +163,21 @@ export async function signCertificationBundle(opts: {
 }): Promise<SignatureResult> {
   assertBundleHash(opts.bundleHash);
 
-  if (opts.signingKey?.kmsKeyArn) {
-    const signer = opts.signer ?? new AwsKmsCertificationSigner();
-    const publicKey = opts.signingKey.publicKey || (await signer.getPublicKey(opts.signingKey.kmsKeyArn));
+  const keyIdentifier =
+    opts.signingKey?.kmsKeyArn || process.env.CERTIFICATION_SIGNING_KEY_ID?.trim() || null;
+
+  if (keyIdentifier) {
+    const resolved = defaultSignerForKey(keyIdentifier);
+    const signer = opts.signer ?? resolved.signer;
+    const publicKey = opts.signingKey?.publicKey || (await signer.getPublicKey(keyIdentifier));
     const signatureValue = await signer.sign(
-      opts.signingKey.kmsKeyArn,
+      keyIdentifier,
       certificationSignaturePayload(opts.bundleHash),
     );
     return {
       signatureValue,
-      signatureAlgorithm: KMS_REPORT_ALGORITHM,
-      keyFingerprint: opts.signingKey.fingerprint ?? fingerprintPublicKey(publicKey),
+      signatureAlgorithm: resolved.reportAlgorithm,
+      keyFingerprint: opts.signingKey?.fingerprint ?? fingerprintPublicKey(publicKey),
       publicKey,
     };
   }
@@ -105,11 +194,26 @@ export async function signCertificationBundle(opts: {
 }
 
 export async function fetchKmsPublicKey(
-  kmsKeyArn: string,
-  signer: Pick<CertificationSigner, 'getPublicKey'> = new AwsKmsCertificationSigner(),
-): Promise<{ publicKey: string; fingerprint: string }> {
-  const publicKey = await signer.getPublicKey(kmsKeyArn);
-  return { publicKey, fingerprint: fingerprintPublicKey(publicKey) };
+  keyIdentifier: string,
+  signer?: Pick<CertificationSigner, 'getPublicKey'>,
+): Promise<{
+  publicKey: string;
+  fingerprint: string;
+  provider: CloudSigningKeyProvider;
+  keyType: string;
+}> {
+  const provider = detectCloudSigningKeyProvider(keyIdentifier) ?? 'aws_kms';
+  const resolvedSigner = signer ?? defaultSignerForKey(keyIdentifier).signer;
+  const publicKey = await resolvedSigner.getPublicKey(keyIdentifier);
+  return {
+    publicKey,
+    fingerprint: fingerprintPublicKey(publicKey),
+    provider,
+    keyType:
+      provider === 'azure_keyvault'
+        ? 'azure_keyvault_asymmetric_rsa_pss_sha256'
+        : 'aws_kms_asymmetric_rsa_pss_sha256',
+  };
 }
 
 export function verifyCertificationSignature(opts: {
@@ -168,7 +272,10 @@ export function verifyCertificationSignature(opts: {
     };
   }
 
-  if (opts.signatureAlgorithm !== KMS_REPORT_ALGORITHM) {
+  if (
+    opts.signatureAlgorithm !== KMS_REPORT_ALGORITHM &&
+    opts.signatureAlgorithm !== AZURE_KV_REPORT_ALGORITHM
+  ) {
     return {
       status: 'unsupported_algorithm',
       valid: false,
