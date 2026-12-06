@@ -520,6 +520,37 @@ export function dnsVerificationRecordForDomain(
 }
 
 /**
+ * Canonicalises a provider's primary + allowed domains into a deterministic
+ * snapshot so verification can detect concurrent domain changes before
+ * committing `domainVerified = true`.
+ */
+export function canonicalizeDomainSnapshot(
+  primaryDomain: string,
+  allowedDomains?: readonly string[] | null,
+): { domain: string; allowedDomains: string[] } {
+  const domain = normalizeDomain(primaryDomain);
+  const rawList =
+    Array.isArray(allowedDomains) && allowedDomains.length > 0
+      ? allowedDomains
+      : [primaryDomain];
+  const normalized = Array.from(
+    new Set(rawList.map(normalizeDomain).filter(Boolean)),
+  ).sort();
+  return { domain, allowedDomains: normalized };
+}
+
+export function domainSnapshotsEqual(
+  a: { domain: string; allowedDomains?: readonly string[] | null },
+  b: { domain: string; allowedDomains?: readonly string[] | null },
+): boolean {
+  const ca = canonicalizeDomainSnapshot(a.domain, a.allowedDomains);
+  const cb = canonicalizeDomainSnapshot(b.domain, b.allowedDomains);
+  if (ca.domain !== cb.domain) return false;
+  if (ca.allowedDomains.length !== cb.allowedDomains.length) return false;
+  return ca.allowedDomains.every((domain, idx) => domain === cb.allowedDomains[idx]);
+}
+
+/**
  * Loads an optional environment-bootstrapped enterprise SSO provider so
  * Terraform / Bicep / ECS / Azure Container Apps deployments can launch
  * pre-integrated with Microsoft Entra ID or AWS IAM Identity Center with

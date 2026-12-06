@@ -16,7 +16,9 @@ import { ACTIONS } from '@/lib/rbac/matrix';
 import {
   buildHardenedOidcConfig,
   buildHardenedSamlConfig,
+  canonicalizeDomainSnapshot,
   dnsVerificationRecordForDomain,
+  domainSnapshotsEqual,
   isValidDomain,
   parseDomainList,
   parseGroupRoleMappingText,
@@ -196,17 +198,19 @@ export async function saveSsoProvider(input: z.infer<typeof createOrUpdateSsoSch
     if (data.id) {
       const [current] = await tx
         .select({
+          domain: ssoProviders.domain,
           domainVerified: ssoProviders.domainVerified,
           allowedDomains: ssoProviders.allowedDomains,
         })
         .from(ssoProviders)
         .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)))
+        .for('update')
         .limit(1);
       if (!current) throw new Error('SSO provider not found.');
 
-      const previousDomains = [...(current.allowedDomains ?? [])].sort().join(',');
-      const nextDomains = [...allowedDomains].sort().join(',');
-      const preserveVerified = current.domainVerified && previousDomains === nextDomains;
+      const preserveVerified =
+        current.domainVerified &&
+        domainSnapshotsEqual(current, { domain: primaryDomain, allowedDomains });
 
       const [updated] = await tx
         .update(ssoProviders)
@@ -384,10 +388,8 @@ export async function verifySsoProviderDomain(input: z.infer<typeof verifyDomain
     .limit(1);
   if (!provider) throw new Error('SSO provider not found.');
 
-  const domains =
-    Array.isArray(provider.allowedDomains) && provider.allowedDomains.length > 0
-      ? provider.allowedDomains
-      : [provider.domain];
+  const verifiedSnapshot = canonicalizeDomainSnapshot(provider.domain, provider.allowedDomains);
+  const domains = verifiedSnapshot.allowedDomains;
 
   if (data.method === 'platform_admin') {
     if (!(await isPlatformAdmin(session.user.id))) {
@@ -415,10 +417,45 @@ export async function verifySsoProviderDomain(input: z.infer<typeof verifyDomain
 
   const hdrs = await headers();
   await db.transaction(async (tx) => {
-    await tx
+    const [locked] = await tx
+      .select({
+        id: ssoProviders.id,
+        providerId: ssoProviders.providerId,
+        domain: ssoProviders.domain,
+        allowedDomains: ssoProviders.allowedDomains,
+      })
+      .from(ssoProviders)
+      .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)))
+      .for('update')
+      .limit(1);
+    if (!locked) throw new Error('SSO provider not found.');
+
+    // Guard against TOCTOU race: if a tenant owner changed `domain` or
+    // `allowedDomains` while DNS TXT lookups were in flight, refuse to mark
+    // the modified domain set as verified.
+    if (!domainSnapshotsEqual(verifiedSnapshot, locked)) {
+      throw new Error(
+        'SSO provider domains changed while verification was in progress. Re-run domain verification.',
+      );
+    }
+
+    const [updated] = await tx
       .update(ssoProviders)
       .set({ domainVerified: true, updatedAt: new Date() })
-      .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)));
+      .where(
+        and(
+          eq(ssoProviders.id, data.id),
+          eq(ssoProviders.tenantId, data.tenantId),
+          eq(ssoProviders.domain, locked.domain),
+        ),
+      )
+      .returning({ id: ssoProviders.id });
+    if (!updated) {
+      throw new Error(
+        'SSO provider domains changed while verification was in progress. Re-run domain verification.',
+      );
+    }
+
     await tx.insert(auditLog).values({
       tenantId: data.tenantId,
       actorType: 'user',
@@ -427,9 +464,9 @@ export async function verifySsoProviderDomain(input: z.infer<typeof verifyDomain
       actorUserAgent: hdrs.get('user-agent'),
       action: 'tenant.sso_provider.domain_verified',
       resourceType: 'sso_provider',
-      resourceId: provider.id,
+      resourceId: locked.id,
       afterJson: {
-        providerId: provider.providerId,
+        providerId: locked.providerId,
         domains,
         method: data.method,
       } as never,

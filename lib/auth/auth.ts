@@ -19,6 +19,10 @@ import {
 import { auditLog } from '@/db/schema/audit';
 import { sendMagicLinkEmail, sendPasswordResetEmail } from '@/emails/send';
 import { emailHasOpenInvite } from '@/lib/auth/open-invite';
+import {
+  createAuthTransactionAwareDb,
+  getActiveAuthTransaction,
+} from '@/lib/auth/tx-context';
 import { isPublicSignupEnabled } from '@/lib/auth/signup-policy';
 import {
   emailMatchesAllowedDomains,
@@ -124,7 +128,7 @@ export const auth = betterAuth({
       .map((origin) => origin.trim())
       .filter(Boolean),
   ],
-  database: drizzleAdapter(db, {
+  database: drizzleAdapter(createAuthTransactionAwareDb(db), {
     provider: 'pg',
     usePlural: false,
     transaction: true,
@@ -201,7 +205,8 @@ export const auth = betterAuth({
         after: async (session) => {
           const impersonatedBy = session.impersonatedBy as string | null | undefined;
           if (!impersonatedBy) return;
-          await db.insert(auditLog).values({
+          const executor = getActiveAuthTransaction() ?? db;
+          await executor.insert(auditLog).values({
             actorUserId: impersonatedBy,
             action: 'auth.impersonate',
             resourceType: 'session',
@@ -501,13 +506,15 @@ export const auth = betterAuth({
                 : [persisted.domain];
           }
         } else {
-          const configured = await findSsoProviderById(input.providerId);
-          if (configured) {
-            displayName = configured.displayName;
-            enabled = configured.enabled;
-            domainVerified = configured.domainVerified;
-            jitProvisioning = configured.jitProvisioning;
-            allowedDomains = configured.allowedDomains;
+          // Read env-bootstrapped provider strictly in-memory so `resolveUser`
+          // never touches the outer DB pool while a native transaction is open.
+          const envConfigured = loadEnvBootstrapSsoProvider();
+          if (envConfigured && envConfigured.providerId === input.providerId) {
+            displayName = envConfigured.displayName;
+            enabled = true;
+            domainVerified = true;
+            jitProvisioning = envConfigured.jitProvisioning;
+            allowedDomains = envConfigured.allowedDomains;
           }
         }
 
@@ -574,13 +581,23 @@ export const auth = betterAuth({
           };
         }
 
-        if (!jitProvisioning && !(await emailHasOpenInvite(email))) {
-          return {
-            action: 'reject',
-            code: 'SSO_JIT_DISABLED',
-            message:
-              'Just-in-time provisioning is disabled for this workspace. Ask an administrator for an invitation.',
-          };
+        if (!jitProvisioning) {
+          const tx = getActiveAuthTransaction();
+          if (!tx) {
+            return {
+              action: 'reject',
+              code: 'SSO_USER_RESOLUTION_REQUIRES_NATIVE_TRANSACTIONS',
+              message: 'SSO user resolution must execute within a database transaction.',
+            };
+          }
+          if (!(await emailHasOpenInvite(email, tx))) {
+            return {
+              action: 'reject',
+              code: 'SSO_JIT_DISABLED',
+              message:
+                'Just-in-time provisioning is disabled for this workspace. Ask an administrator for an invitation.',
+            };
+          }
         }
 
         return { action: 'continue' };
