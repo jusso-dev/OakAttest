@@ -13,6 +13,8 @@ import { isPlatformAdmin } from '@/lib/auth/platform';
 import { partnersForUser } from '@/lib/auth/partner';
 import { unreadNotificationCount } from '@/lib/notifications';
 import { isMfaRequiredForRoles, shouldRequireMfaEnrollment } from '@/lib/auth/mfa-policy';
+import { shouldTrustIdpMfa } from '@/lib/auth/sso-policy';
+import { sessions } from '@/db/schema/auth';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -113,6 +115,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             href: '/admin/ip-allowlist',
           },
           {
+            id: 'admin-sso',
+            label: 'Enterprise SSO',
+            description: 'SAML 2.0 and OIDC identity providers',
+            href: '/admin/sso',
+          },
+          {
             id: 'admin-subscription',
             label: 'Subscription',
             description: 'Recorded plan and usage',
@@ -145,8 +153,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     tenantId: tenant.tenantId,
     engagementId: tenant.access === 'engagement' ? engagementList[0]?.id : undefined,
   });
+  const [sessionRow] = await db
+    .select({
+      authMethod: sessions.authMethod,
+      ssoProviderId: sessions.ssoProviderId,
+    })
+    .from(sessions)
+    .where(eq(sessions.id, session.session.id))
+    .limit(1);
+
   const securityPolicy = tenantSecurity?.securityPolicy ?? null;
+  const idpMfaTrusted = await shouldTrustIdpMfa({
+    authMethod: sessionRow?.authMethod,
+    ssoProviderId: sessionRow?.ssoProviderId,
+    tenantTrustIdpMfa: securityPolicy?.trustIdpMfa,
+  });
   if (
+    !idpMfaTrusted &&
     isMfaRequiredForRoles(roles, securityPolicy) &&
     !profile.mfaEnrolledAt &&
     !profile.twoFactorEnabled &&
@@ -164,6 +187,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       enrolledAt: profile.mfaEnrolledAt,
       twoFactorEnabled: profile.twoFactorEnabled,
       enforcedAt: profile.mfaEnforcedAt,
+      idpMfaTrusted,
     })
   ) {
     redirect('/mfa?next=/dashboard');

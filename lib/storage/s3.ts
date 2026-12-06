@@ -8,10 +8,25 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
+import {
+  azureDeleteObject,
+  azureGetObjectBuffer,
+  azurePresignDownload,
+  azurePresignUpload,
+  azurePutBuffer,
+  azureVerifyObject,
+  azureVerifyObjectChecksum,
+  isAzureStorageConfigured,
+  readAzureStorageConfig,
+} from './azure-blob';
 
-// S3-compatible client + presigned-URL helpers. The default region is suitable
-// for local Australian examples; production residency depends on the operator's
-// database, bucket, backup, and logging configuration.
+// Multi-cloud object storage client supporting:
+//   - AWS S3 (IRSA / ECS Task Role via S3_USE_DEFAULT_CREDENTIAL_CHAIN=true + SSE-KMS)
+//   - Azure Blob Storage (Managed Identity / Workload Identity + User Delegation SAS)
+//   - Cloudflare R2 / S3-compatible object stores
+//
+// Production residency depends on the customer/operator's database, storage,
+// backup, and logging configuration.
 
 type StorageConfig = {
   region: string;
@@ -22,6 +37,21 @@ type StorageConfig = {
   kmsKeyId?: string;
   useDefaultCredentialChain: boolean;
 };
+
+export type StorageProviderKind = 'azure' | 's3' | 'r2';
+
+export function getActiveStorageProvider(): StorageProviderKind {
+  if (isAzureStorageConfigured()) return 'azure';
+  if (process.env.R2_ENDPOINT || process.env.R2_BUCKET) return 'r2';
+  return 's3';
+}
+
+export function getStorageBucketName(): string {
+  if (isAzureStorageConfigured()) {
+    return readAzureStorageConfig().container;
+  }
+  return readStorageConfig().bucket;
+}
 
 function readStorageConfig(): StorageConfig {
   const endpoint = process.env.R2_ENDPOINT ?? process.env.S3_ENDPOINT;
@@ -58,7 +88,7 @@ function client(): S3Client {
     if (!config.accessKeyId || !config.secretAccessKey) {
       if (config.endpoint || !config.useDefaultCredentialChain) {
         throw new Error(
-          'Evidence storage is not configured. Set R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_ENDPOINT, and R2_REGION=auto for Cloudflare R2. For AWS IAM role/profile auth, set S3_USE_DEFAULT_CREDENTIAL_CHAIN=true.',
+          'Evidence storage is not configured. Configure Azure Blob (AZURE_STORAGE_ACCOUNT_NAME), AWS S3 IAM role (S3_BUCKET + S3_USE_DEFAULT_CREDENTIAL_CHAIN=true), or Cloudflare R2 (R2_*).',
         );
       }
     }
@@ -79,7 +109,7 @@ function client(): S3Client {
   return cached;
 }
 
-export const STORAGE_BUCKET = readStorageConfig().bucket;
+export const STORAGE_BUCKET = getStorageBucketName();
 
 // Build a deterministic storage key for an evidence upload.
 export function buildEvidenceKey(opts: {
@@ -138,6 +168,9 @@ export async function presignUpload(opts: {
   contentLength?: number;
   expiresIn?: number;
 }): Promise<{ url: string; bucket: string; key: string; headers: Record<string, string> }> {
+  if (isAzureStorageConfigured()) {
+    return azurePresignUpload(opts);
+  }
   const config = readStorageConfig();
   const cmd = new PutObjectCommand({
     Bucket: config.bucket,
@@ -168,12 +201,18 @@ export async function presignDownload(opts: {
   key: string;
   expiresIn?: number;
 }): Promise<string> {
+  if (isAzureStorageConfigured()) {
+    return azurePresignDownload(opts);
+  }
   const config = readStorageConfig();
   const cmd = new GetObjectCommand({ Bucket: config.bucket, Key: opts.key });
   return getSignedUrl(client(), cmd, { expiresIn: opts.expiresIn ?? 300 });
 }
 
 export async function getObjectBuffer(key: string): Promise<Buffer> {
+  if (isAzureStorageConfigured()) {
+    return azureGetObjectBuffer(key);
+  }
   const config = readStorageConfig();
   const result = await client().send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
   if (!result.Body) throw new Error('Stored object is empty or unreadable');
@@ -188,6 +227,9 @@ export async function verifyObject(opts: {
   key: string;
   expectedSizeBytes?: number;
 }): Promise<{ bucket: string; key: string; sizeBytes: number | null; etag: string | null }> {
+  if (isAzureStorageConfigured()) {
+    return azureVerifyObject(opts);
+  }
   const config = readStorageConfig();
   const result = await client().send(new HeadObjectCommand({ Bucket: config.bucket, Key: opts.key }));
   const sizeBytes = result.ContentLength ?? null;
@@ -217,6 +259,9 @@ export async function verifyObjectChecksum(opts: {
   sizeBytes: number;
   etag: string | null;
 }> {
+  if (isAzureStorageConfigured()) {
+    return azureVerifyObjectChecksum(opts);
+  }
   const config = readStorageConfig();
   const head = await verifyObject({
     key: opts.key,
@@ -280,6 +325,9 @@ export async function putBuffer(opts: {
   body: Buffer;
   contentType: string;
 }): Promise<{ bucket: string; key: string }> {
+  if (isAzureStorageConfigured()) {
+    return azurePutBuffer(opts);
+  }
   const config = readStorageConfig();
   await client().send(
     new PutObjectCommand({
@@ -295,6 +343,9 @@ export async function putBuffer(opts: {
 }
 
 export async function deleteObject(key: string): Promise<void> {
+  if (isAzureStorageConfigured()) {
+    return azureDeleteObject(key);
+  }
   const config = readStorageConfig();
   await client().send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
 }

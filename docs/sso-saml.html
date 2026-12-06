@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Enterprise SSO &amp; SAML 2.0 Auth | OakAttest</title>
+    <meta
+      name="description"
+      content="Configure hardened SAML 2.0 and OIDC Single Sign-On for OakAttest with Microsoft Entra ID, AWS IAM Identity Center, and Okta — including SAML2Int enforcement, domain ownership verification, group role mapping, and SSO-only lockdown."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://jusso-dev.github.io/OakAttest/sso-saml.html" />
+    <meta name="color-scheme" content="light" />
+    <meta property="og:site_name" content="OakAttest" />
+    <meta property="og:title" content="Enterprise SSO & SAML 2.0 Auth | OakAttest" />
+    <meta
+      property="og:description"
+      content="SAML 2.0 and OIDC Single Sign-On reference for Microsoft Entra ID, AWS IAM Identity Center, and Okta deployments of OakAttest."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://jusso-dev.github.io/OakAttest/sso-saml.html" />
+    <link rel="icon" href="assets/oak-attest-mark.png" />
+    <link rel="stylesheet" href="docs.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="doc-header">
+      <a class="doc-brand" href="./" aria-label="OakAttest home">
+        <img src="assets/oak-attest-mark.png" alt="" width="30" height="34" />
+        <span>OakAttest</span>
+      </a>
+
+      <nav class="doc-nav" aria-label="Primary documentation navigation">
+        <a href="./">Overview</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+        <a href="sso-saml.html" aria-current="page">SSO &amp; SAML</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+
+      <div class="doc-header-cta">
+        <a
+          class="btn btn-outline"
+          href="https://github.com/jusso-dev/OakAttest"
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub
+        </a>
+        <details class="doc-mobile-menu">
+          <summary>Menu</summary>
+          <div class="doc-mobile-drawer">
+            <a href="./">Overview</a>
+            <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+            <a href="sso-saml.html" aria-current="page">SSO &amp; SAML</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="https://github.com/jusso-dev/OakAttest" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content" class="doc-shell">
+      <section class="doc-hero" aria-labelledby="sso-title">
+        <nav class="doc-breadcrumb" aria-label="Breadcrumb">
+          <a href="./">OakAttest Docs</a>
+          <span aria-hidden="true">/</span>
+          <span>Enterprise SSO &amp; SAML 2.0</span>
+        </nav>
+
+        <h1 id="sso-title">Hardened SAML 2.0 &amp; OIDC authentication for enterprise IdPs.</h1>
+        <p class="doc-lede">
+          Federate OakAttest with Microsoft Entra ID, AWS IAM Identity Center, Okta, PingFederate,
+          or ADFS. Every SAML assertion enforces SAML2Int signing, replay protection, SHA-256+
+          algorithms, domain ownership proof, and atomic transactional user resolution.
+        </p>
+
+        <div class="doc-actions">
+          <a class="btn btn-primary" href="#stage-idp">Configure your IdP</a>
+          <a class="btn btn-outline" href="#stage-controls">Review security controls</a>
+        </div>
+
+        <div class="stage-rail" aria-label="SSO configuration stages">
+          <a class="stage-pill" href="#stage-controls">
+            <span class="stage-pill-num">1.0 · Invariants</span>
+            <span class="stage-pill-title">SAML2Int &amp; OIDC</span>
+            <span class="stage-pill-desc">Signed assertions, InResponseTo, PKCE S256</span>
+          </a>
+          <a class="stage-pill" href="#stage-idp">
+            <span class="stage-pill-num">2.0 · Federate</span>
+            <span class="stage-pill-title">Entra, AWS &amp; Okta</span>
+            <span class="stage-pill-desc">SP URLs, metadata XML, claim mappings</span>
+          </a>
+          <a class="stage-pill" href="#stage-domain">
+            <span class="stage-pill-num">3.0 · Verify</span>
+            <span class="stage-pill-title">Domain Ownership</span>
+            <span class="stage-pill-desc">DNS TXT proof or air-gapped admin attestation</span>
+          </a>
+          <a class="stage-pill" href="#stage-lockdown">
+            <span class="stage-pill-num">4.0 · Enforce</span>
+            <span class="stage-pill-title">SSO-Only &amp; Audit</span>
+            <span class="stage-pill-desc">Password lockdown, break-glass, role sync</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Stage 1.0: Security Controls -->
+      <section class="doc-section" id="stage-controls" aria-labelledby="controls-title">
+        <div class="doc-section-head">
+          <span class="stage-code">1.0 · Cryptographic &amp; Protocol Invariants</span>
+          <h2 id="controls-title">SAML2Int hardened defaults with zero weak-algorithm fallbacks.</h2>
+          <p>
+            OakAttest builds on <code>@better-auth/sso</code> with strict cryptographic,
+            replay-prevention, and cross-tenant isolation guardrails enabled out of the box.
+          </p>
+        </div>
+
+        <div class="ledger-table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>Status</th>
+                <th>Enforcement Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Control"><strong>Signed SAML Assertions</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">Mandatory</span></td>
+                <td data-label="Enforcement Detail">
+                  <code>wantAssertionsSigned: true</code>. Unsigned assertions are rejected.
+                  Signing certificates are inspected via <code>crypto.X509Certificate</code>;
+                  expired certificates are rejected on save and expiry countdowns surface in
+                  <strong>Tenant admin → Enterprise SSO</strong>.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>Algorithm Hardening</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">SHA-256+</span></td>
+                <td data-label="Enforcement Detail">
+                  <code>algorithms.onDeprecated: 'reject'</code> blocks SHA-1, RSA-SHA1, RSA 1.5,
+                  and 3DES. Enforces <code>RSA-SHA256</code> signatures and <code>SHA-256</code>
+                  digests.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>Replay &amp; Timestamp Validation</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">SAML2Int</span></td>
+                <td data-label="Enforcement Detail">
+                  <code>enableInResponseToValidation: true</code> correlates every SAML response
+                  to a single-use AuthnRequest stored in PostgreSQL.
+                  <code>requireTimestamps: true</code> requires <code>NotBefore</code> and
+                  <code>NotOnOrAfter</code> within a 2-minute clock skew. Unsolicited IdP-initiated
+                  assertions are disabled by default.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>XXE &amp; SSRF Protection</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">Enforced</span></td>
+                <td data-label="Enforcement Detail">
+                  IdP metadata XML blocks <code>&lt;!DOCTYPE&gt;</code> and
+                  <code>&lt;!ENTITY&gt;</code> declarations before XML parsing. All SAML SSO URLs
+                  and OIDC issuer/discovery endpoints require HTTPS with no embedded credentials.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>OIDC Authorization Code + PKCE</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">S256</span></td>
+                <td data-label="Enforcement Detail">
+                  Every OIDC provider enforces <code>pkce: true</code>, disables unsolicited
+                  callbacks (<code>allowIdpInitiated: false</code>), and requires verified email
+                  assertions (<code>email_verified: true</code>).
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>Transactional Account Resolution</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">Atomic TX</span></td>
+                <td data-label="Enforcement Detail">
+                  <code>drizzleAdapter</code> runs with <code>transaction: true</code>.
+                  <code>resolveUser</code> validates provider enabled status, verified domain
+                  ownership, exact domain match, disabled/banned user flags, and account linking
+                  inside one PostgreSQL transaction.
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Control"><strong>RBAC-Only Provider Lifecycle</strong></td>
+                <td data-label="Status"><span class="badge badge-ok">Locked</span></td>
+                <td data-label="Enforcement Detail">
+                  Raw Better Auth <code>/api/auth/sso/register|update-provider|delete-provider</code>
+                  client routes are blocked. Providers are managed strictly via
+                  <code>tenant:manage_sso</code> Server Actions (<code>tenant_owner</code> only) or
+                  infrastructure-managed <code>SSO_BOOTSTRAP_*</code> variables.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Stage 2.0: IdP Guides -->
+      <section class="doc-section" id="stage-idp" aria-labelledby="idp-title">
+        <div class="doc-section-head">
+          <span class="stage-code">2.0 · Service Provider Endpoints &amp; IdP Setup</span>
+          <h2 id="idp-title">Step-by-step federation for Entra ID, AWS, and Okta.</h2>
+          <p>
+            Replace <code>&lt;host&gt;</code> with your canonical HTTPS origin
+            (<code>BETTER_AUTH_URL</code>) and <code>&lt;providerId&gt;</code> with your chosen
+            provider slug (for example <code>entra-id</code> or
+            <code>aws-iam-identity-center</code>).
+          </p>
+        </div>
+
+        <div class="endpoint-list" aria-label="Service Provider endpoints">
+          <div class="endpoint-row">
+            <span class="endpoint-row-label">SAML 2.0 SP Entity ID / Metadata XML</span>
+            <code>https://&lt;host&gt;/api/auth/sso/saml2/sp/metadata?providerId=&lt;providerId&gt;</code>
+          </div>
+          <div class="endpoint-row">
+            <span class="endpoint-row-label">SAML 2.0 Assertion Consumer Service (ACS / Reply URL)</span>
+            <code>https://&lt;host&gt;/api/auth/sso/saml2/sp/acs/&lt;providerId&gt;</code>
+          </div>
+          <div class="endpoint-row">
+            <span class="endpoint-row-label">SAML 2.0 Single Logout (SLO) URL</span>
+            <code>https://&lt;host&gt;/api/auth/sso/saml2/sp/slo/&lt;providerId&gt;</code>
+          </div>
+          <div class="endpoint-row">
+            <span class="endpoint-row-label">OIDC Redirect URI</span>
+            <code>https://&lt;host&gt;/api/auth/sso/callback/&lt;providerId&gt;</code>
+          </div>
+        </div>
+
+        <div class="tab-group" data-tabs>
+          <div class="tab-bar" role="tablist" aria-label="Identity Provider setup guides">
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-entra-saml"
+              aria-controls="panel-entra-saml"
+              aria-selected="true"
+              tabindex="0"
+            >
+              Microsoft Entra ID (SAML 2.0)
+            </button>
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-entra-oidc"
+              aria-controls="panel-entra-oidc"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Microsoft Entra ID (OIDC)
+            </button>
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-aws-idc"
+              aria-controls="panel-aws-idc"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              AWS IAM Identity Center
+            </button>
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-okta"
+              aria-controls="panel-okta"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Okta (SAML 2.0)
+            </button>
+          </div>
+
+          <div
+            class="tab-panel"
+            role="tabpanel"
+            id="panel-entra-saml"
+            aria-labelledby="tab-entra-saml"
+          >
+            <ol>
+              <li>
+                In <strong>Microsoft Entra admin center</strong>, open
+                <strong>Enterprise applications → New application → Create your own application</strong>
+                (Non-gallery) and name it <code>OakAttest</code>.
+              </li>
+              <li>
+                Open <strong>Single sign-on → SAML</strong> and register the SP Entity ID, ACS URL,
+                and SLO URL above using <code>providerId=entra-id</code>.
+              </li>
+              <li>
+                Under <strong>Attributes &amp; Claims</strong>, ensure <code>email</code>
+                (<code>user.mail</code> or <code>user.userprincipalname</code>), <code>name</code>
+                (<code>user.displayname</code>), and a <strong>Group claim</strong> emitting
+                Security Group Object IDs
+                (<code>http://schemas.microsoft.com/ws/2008/06/identity/claims/groups</code>).
+              </li>
+              <li>
+                Attach a <strong>Conditional Access</strong> policy requiring phishing-resistant MFA
+                (FIDO2 security key or Microsoft Authenticator), then download
+                <strong>Federation Metadata XML</strong>.
+              </li>
+              <li>
+                Import the metadata XML in <strong>Tenant admin → Enterprise SSO</strong> or via
+                <code>SSO_BOOTSTRAP_SAML_METADATA_XML_BASE64</code> in Azure Bicep.
+              </li>
+            </ol>
+
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">env · Zero-click-ops Entra ID SAML bootstrap</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-entra-saml">Copy</button>
+              </div>
+              <pre><code id="cmd-entra-saml">SSO_ENFORCE_ONLY=true
+SSO_BOOTSTRAP_ENABLED=true
+SSO_BOOTSTRAP_PROVIDER_ID=entra-id
+SSO_BOOTSTRAP_PROTOCOL=saml
+SSO_BOOTSTRAP_DISPLAY_NAME="Microsoft Entra ID"
+SSO_BOOTSTRAP_DOMAINS=customer.gov.au,assessor-firm.com.au
+SSO_BOOTSTRAP_SAML_METADATA_XML_BASE64=&lt;base64-encoded-federation-metadata-xml&gt;
+SSO_BOOTSTRAP_JIT_PROVISIONING=true
+SSO_BOOTSTRAP_DEFAULT_ROLE=none
+SSO_BOOTSTRAP_GROUP_CLAIM=http://schemas.microsoft.com/ws/2008/06/identity/claims/groups
+SSO_BOOTSTRAP_GROUP_ROLE_MAPPING='{"&lt;owners-group-guid&gt;":"tenant_owner","&lt;assessors-group-guid&gt;":"assessor_admin"}'
+SSO_BOOTSTRAP_TRUST_IDP_MFA=true</code></pre>
+            </div>
+          </div>
+
+          <div
+            class="tab-panel"
+            role="tabpanel"
+            id="panel-entra-oidc"
+            aria-labelledby="tab-entra-oidc"
+            hidden
+          >
+            <ol>
+              <li>
+                Register a single-tenant App Registration in <strong>Microsoft Entra ID</strong>
+                with Web Redirect URI
+                <code>https://&lt;host&gt;/api/auth/sso/callback/entra-oidc</code>.
+              </li>
+              <li>
+                Create a client secret (stored in Azure Key Vault or AWS Secrets Manager) and add
+                optional <code>email</code> and <code>groups</code> claims under
+                <strong>Token configuration</strong>.
+              </li>
+              <li>
+                Configure the Issuer URL as
+                <code>https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0</code>. OakAttest
+                enforces Authorization Code + PKCE (<code>S256</code>) automatically.
+              </li>
+            </ol>
+
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">env · Entra ID OIDC bootstrap</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-entra-oidc">Copy</button>
+              </div>
+              <pre><code id="cmd-entra-oidc">SSO_BOOTSTRAP_ENABLED=true
+SSO_BOOTSTRAP_PROVIDER_ID=entra-oidc
+SSO_BOOTSTRAP_PROTOCOL=oidc
+SSO_BOOTSTRAP_DISPLAY_NAME="Microsoft Entra ID"
+SSO_BOOTSTRAP_DOMAINS=customer.gov.au
+SSO_BOOTSTRAP_OIDC_ISSUER=https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0
+SSO_BOOTSTRAP_OIDC_CLIENT_ID=&lt;application-client-id&gt;
+SSO_BOOTSTRAP_OIDC_CLIENT_SECRET=&lt;from-key-vault-or-secrets-manager&gt;
+SSO_BOOTSTRAP_GROUP_CLAIM=groups
+SSO_BOOTSTRAP_TRUST_IDP_MFA=true</code></pre>
+            </div>
+          </div>
+
+          <div
+            class="tab-panel"
+            role="tabpanel"
+            id="panel-aws-idc"
+            aria-labelledby="tab-aws-idc"
+            hidden
+          >
+            <ol>
+              <li>
+                In <strong>AWS IAM Identity Center</strong>, choose
+                <strong>Applications → Add application → Add custom SAML 2.0 application</strong>.
+              </li>
+              <li>
+                Set <strong>Application ACS URL</strong> to
+                <code>https://&lt;host&gt;/api/auth/sso/saml2/sp/acs/aws-iam-identity-center</code>
+                and <strong>Application SAML audience</strong> to
+                <code>https://&lt;host&gt;/api/auth/sso/saml2/sp/metadata?providerId=aws-iam-identity-center</code>.
+              </li>
+              <li>
+                Configure <strong>Attribute mappings</strong>: <code>Subject</code> →
+                <code>${user:email}</code> (<code>emailAddress</code>), <code>email</code> →
+                <code>${user:email}</code>, <code>name</code> → <code>${user:name}</code>, and
+                <code>groups</code> → group membership attribute.
+              </li>
+              <li>
+                Download the <strong>IAM Identity Center SAML metadata XML</strong>, base64-encode
+                it, and pass it to <code>sso_bootstrap_saml_metadata_xml_base64</code> in
+                <code>deploy/aws/terraform/terraform.tfvars</code>.
+              </li>
+            </ol>
+
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">hcl · AWS Terraform tfvars snippet</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-aws-idc">Copy</button>
+              </div>
+              <pre><code id="cmd-aws-idc">sso_enforce_only                       = true
+sso_bootstrap_enabled                  = true
+sso_bootstrap_provider_id              = "aws-iam-identity-center"
+sso_bootstrap_protocol                 = "saml"
+sso_bootstrap_display_name             = "AWS IAM Identity Center"
+sso_bootstrap_domains                  = "customer.gov.au,assessor-firm.com.au"
+sso_bootstrap_saml_metadata_xml_base64 = "&lt;base64 -w0 idp-metadata.xml&gt;"
+sso_bootstrap_jit_provisioning         = true
+sso_bootstrap_default_role             = "none"
+sso_bootstrap_group_claim              = "groups"
+sso_bootstrap_group_role_mapping_json  = "{\"IRAP-Owners\":\"tenant_owner\",\"IRAP-Assessors\":\"assessor_admin\"}"
+sso_bootstrap_trust_idp_mfa            = true</code></pre>
+            </div>
+          </div>
+
+          <div
+            class="tab-panel"
+            role="tabpanel"
+            id="panel-okta"
+            aria-labelledby="tab-okta"
+            hidden
+          >
+            <ol>
+              <li>
+                Create a <strong>SAML 2.0 App Integration</strong> in Okta using the ACS URL as
+                <strong>Single sign-on URL</strong> and SP Entity ID as
+                <strong>Audience URI</strong>.
+              </li>
+              <li>
+                Configure Name ID format as <code>EmailAddress</code>, add attribute statements
+                (<code>email</code>, <code>name</code>), and add a Group Attribute Statement named
+                <code>groups</code> filtered to your OakAttest security groups.
+              </li>
+              <li>
+                Copy the Okta <strong>Identity Provider metadata XML</strong> and paste it into
+                <strong>Tenant admin → Enterprise SSO</strong> (or supply via
+                <code>SSO_BOOTSTRAP_SAML_METADATA_XML_BASE64</code>).
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage 3.0: Domain Verification -->
+      <section class="doc-section" id="stage-domain" aria-labelledby="domain-title">
+        <div class="doc-section-head">
+          <span class="stage-code">3.0 · Cross-Tenant Domain Fencing &amp; Ownership Proof</span>
+          <h2 id="domain-title">Prevent cross-tenant account linking takeover.</h2>
+          <p>
+            Even when multiple organisations share an OakAttest instance, a tenant administrator
+            cannot register an IdP for a domain they do not control and hijack existing user
+            accounts.
+          </p>
+        </div>
+
+        <div class="doc-grid cols-2">
+          <article class="doc-card">
+            <h3>Public &amp; hybrid deployments (DNS TXT proof)</h3>
+            <p>
+              Tenant-configured providers saved via <strong>Tenant admin → Enterprise SSO</strong>
+              begin in <code>domainVerified = false</code> state. OakAttest generates a
+              tenant-scoped HMAC token to publish in DNS:
+            </p>
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">dns · TXT record</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-dns-txt">Copy</button>
+              </div>
+              <pre><code id="cmd-dns-txt">_oakattest-sso.customer.gov.au.  IN  TXT  "oakattest-domain-verify=&lt;32-hex-hmac&gt;"</code></pre>
+            </div>
+            <p>
+              Until verified, sign-in discovery, SSO-only password blocks, and
+              <code>resolveUser</code> account linking refuse requests with
+              <code>SSO_DOMAIN_UNVERIFIED</code>.
+            </p>
+          </article>
+
+          <article class="doc-card">
+            <h3>Air-gapped customer VPCs &amp; IaC bootstrap</h3>
+            <ul>
+              <li>
+                <strong>Infrastructure-managed providers</strong>
+                (<code>SSO_BOOTSTRAP_ENABLED=true</code>) are authored directly by the customer's
+                cloud platform team in Terraform/Bicep and are pre-trusted at boot.
+              </li>
+              <li>
+                <strong>Air-gapped DB providers</strong> where public DNS TXT lookup is unreachable
+                can be explicitly attested by a <strong>Platform Administrator</strong> from
+                <code>/admin/sso</code>, recording an audited
+                <code>tenant.sso_provider.domain_verified</code> event with
+                <code>method: "platform_admin"</code>.
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- Stage 4.0: Lockdown, Role Mapping & Audit -->
+      <section class="doc-section" id="stage-lockdown" aria-labelledby="lockdown-title">
+        <div class="doc-section-head">
+          <span class="stage-code">4.0 · Lockdown, Role Sync &amp; Auditability</span>
+          <h2 id="lockdown-title">Enforce SSO-only access without losing emergency recovery.</h2>
+          <p>
+            Combine deployment-wide SSO enforcement, least-privilege group mapping, and immutable
+            audit records so every access event stands up to IRAP scrutiny.
+          </p>
+        </div>
+
+        <div class="doc-grid cols-2">
+          <article class="doc-card">
+            <h3>SSO-only lockdown &amp; audited break-glass</h3>
+            <ul>
+              <li>
+                Set <code>SSO_ENFORCE_ONLY=true</code> (deployment-wide) or toggle
+                <strong>Enforce SSO-only</strong> per verified provider to block email/password,
+                password reset, and magic-link sign-in.
+              </li>
+              <li>
+                Configure optional <code>SSO_BREAK_GLASS_EMAILS</code> for emergency IdP outage
+                recovery. Break-glass logins still enforce workspace MFA, tag the session with
+                <code>auth_method = 'break_glass'</code>, and emit an
+                <code>auth.break_glass.sign_in</code> audit entry.
+              </li>
+              <li>
+                Brute-force password lockout enforces 5 failed attempts per 15-minute window via
+                <code>login_attempts</code>.
+              </li>
+            </ul>
+          </article>
+
+          <article class="doc-card">
+            <h3>Least-privilege JIT &amp; group-to-role sync</h3>
+            <ul>
+              <li>
+                JIT provisioning defaults to <strong>disabled</strong>
+                (<code>defaultRole: 'none'</code>) so unexpected IdP users cannot self-elevate.
+              </li>
+              <li>
+                Map corporate security group IDs or names to <code>assessor_admin</code> or
+                <code>tenant_owner</code>. Roles synchronise idempotently on every login while
+                preventing accidental demotion of the sole remaining <code>tenant_owner</code>.
+              </li>
+              <li>
+                Sessions record <code>auth_method</code> (<code>sso_saml</code> /
+                <code>sso_oidc</code>) and <code>sso_provider_id</code>; IdP MFA trust applies
+                exclusively to verified SSO sessions.
+              </li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="ledger-table-wrap" style="margin-top: var(--space-lg)">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Audit Action</th>
+                <th>Actor Type</th>
+                <th>Recorded Metadata</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Audit Action"><code>tenant.sso_provider.create|update|delete</code></td>
+                <td data-label="Actor Type"><code>user</code> (<code>tenant_owner</code>)</td>
+                <td data-label="Recorded Metadata">
+                  Provider ID, protocol, issuer, allowed domains, cert expiry, mapped group count
+                  (secrets redacted)
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Audit Action"><code>tenant.sso_provider.domain_verified</code></td>
+                <td data-label="Actor Type"><code>user</code></td>
+                <td data-label="Recorded Metadata">
+                  Verified domains and verification method (<code>dns</code> or
+                  <code>platform_admin</code>)
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Audit Action"><code>auth.sso.sign_in</code></td>
+                <td data-label="Actor Type"><code>user</code></td>
+                <td data-label="Recorded Metadata">
+                  Provider ID, display name, protocol (<code>saml</code> / <code>oidc</code>),
+                  issuer, and normalised email
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Audit Action"><code>auth.sso.jit_provision</code> / <code>auth.sso.role_sync</code></td>
+                <td data-label="Actor Type"><code>system</code></td>
+                <td data-label="Recorded Metadata">
+                  Assigned or updated tenant role and matched group count
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Audit Action"><code>auth.break_glass.sign_in</code></td>
+                <td data-label="Actor Type"><code>user</code></td>
+                <td data-label="Recorded Metadata">
+                  Emergency break-glass account email, source IP, and session ID
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-next-band" aria-label="Next documentation guide">
+        <div>
+          <h2>Deploy OakAttest inside your customer's cloud tenant</h2>
+          <p>
+            Follow the step-by-step AWS Terraform and Azure Bicep deployment packs with zero static
+            keys, private networking, and pre-wired SAML 2.0 bootstrap.
+          </p>
+        </div>
+        <a class="btn btn-outline" href="enterprise-deployment.html">Open AWS &amp; Azure Guide</a>
+      </section>
+    </main>
+
+    <footer class="doc-footer">
+      <span class="doc-footer-brand">OakAttest</span>
+      <nav class="doc-footer-links" aria-label="Footer navigation">
+        <a href="./">Overview</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+        <a href="sso-saml.html">SSO &amp; SAML</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
+      </nav>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>

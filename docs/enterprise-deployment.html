@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Enterprise AWS &amp; Azure Deployment | OakAttest</title>
+    <meta
+      name="description"
+      content="Deploy OakAttest directly inside a customer's AWS account or Microsoft Azure subscription with zero static cloud keys, private networking, privilege-separated PostgreSQL RLS, HSM signing, and enforced SAML 2.0 / OIDC SSO."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://jusso-dev.github.io/OakAttest/enterprise-deployment.html" />
+    <meta name="color-scheme" content="light" />
+    <meta property="og:site_name" content="OakAttest" />
+    <meta property="og:title" content="Enterprise AWS & Azure Deployment | OakAttest" />
+    <meta
+      property="og:description"
+      content="Turnkey Terraform and Azure Bicep packs for deploying OakAttest inside customer AWS and Azure tenants."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://jusso-dev.github.io/OakAttest/enterprise-deployment.html" />
+    <link rel="icon" href="assets/oak-attest-mark.png" />
+    <link rel="stylesheet" href="docs.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="doc-header">
+      <a class="doc-brand" href="./" aria-label="OakAttest home">
+        <img src="assets/oak-attest-mark.png" alt="" width="30" height="34" />
+        <span>OakAttest</span>
+      </a>
+
+      <nav class="doc-nav" aria-label="Primary documentation navigation">
+        <a href="./">Overview</a>
+        <a href="enterprise-deployment.html" aria-current="page">AWS &amp; Azure</a>
+        <a href="sso-saml.html">SSO &amp; SAML</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+
+      <div class="doc-header-cta">
+        <a
+          class="btn btn-outline"
+          href="https://github.com/jusso-dev/OakAttest/tree/main/deploy"
+          target="_blank"
+          rel="noreferrer"
+        >
+          IaC Packs
+        </a>
+        <details class="doc-mobile-menu">
+          <summary>Menu</summary>
+          <div class="doc-mobile-drawer">
+            <a href="./">Overview</a>
+            <a href="enterprise-deployment.html" aria-current="page">AWS &amp; Azure</a>
+            <a href="sso-saml.html">SSO &amp; SAML</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="https://github.com/jusso-dev/OakAttest" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main-content" class="doc-shell">
+      <section class="doc-hero" aria-labelledby="page-title">
+        <nav class="doc-breadcrumb" aria-label="Breadcrumb">
+          <a href="./">OakAttest Docs</a>
+          <span aria-hidden="true">/</span>
+          <span>Enterprise Deployment</span>
+        </nav>
+
+        <h1 id="page-title">Deploy inside the customer's AWS or Azure tenant.</h1>
+        <p class="doc-lede">
+          When assessing OFFICIAL: Sensitive or PROTECTED systems, evidence files, System Security
+          Plans, vulnerability scans, and findings often cannot leave the customer's cloud boundary.
+          OakAttest ships turnkey Terraform (AWS) and Bicep (Azure) packs with zero static cloud
+          credentials, private ingress, privilege-separated PostgreSQL roles, HSM/KMS bundle
+          signing, and enforced SAML 2.0 / OIDC SSO.
+        </p>
+
+        <div class="doc-actions">
+          <a class="btn btn-primary" href="#stage-provision">Start deployment workflow</a>
+          <a class="btn btn-outline" href="sso-saml.html">Configure SAML &amp; OIDC SSO</a>
+        </div>
+
+        <div class="stage-rail" aria-label="Deployment workflow stages">
+          <a class="stage-pill" href="#stage-architecture">
+            <span class="stage-pill-num">0.0 · Boundary</span>
+            <span class="stage-pill-title">Trust Architecture</span>
+            <span class="stage-pill-desc">Private VPC/VNet, zero static keys, RLS separation</span>
+          </a>
+          <a class="stage-pill" href="#stage-provision">
+            <span class="stage-pill-num">1.0 · Provision</span>
+            <span class="stage-pill-title">AWS or Azure IaC</span>
+            <span class="stage-pill-desc">Terraform (ECS + RDS) or Bicep (ACA + Postgres)</span>
+          </a>
+          <a class="stage-pill" href="#stage-migrate">
+            <span class="stage-pill-num">2.0 · Migrate</span>
+            <span class="stage-pill-title">Isolated DB Job</span>
+            <span class="stage-pill-desc">One-shot owner role applies RLS &amp; audit triggers</span>
+          </a>
+          <a class="stage-pill" href="#stage-verify">
+            <span class="stage-pill-num">3.0 · Verify</span>
+            <span class="stage-pill-title">Preflight &amp; SIEM</span>
+            <span class="stage-pill-desc">Air-gapped checks, health probes, audit stream</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Stage 0.0: Architecture -->
+      <section class="doc-section" id="stage-architecture" aria-labelledby="arch-title">
+        <div class="doc-section-head">
+          <span class="stage-code">0.0 · Trust Boundary</span>
+          <h2 id="arch-title">Zero static credentials and strict database privilege separation.</h2>
+          <p>
+            Every running web replica holds only least-privilege cloud workload identity (ECS Task
+            Role or Azure User-Assigned Managed Identity) and connects to PostgreSQL as the
+            non-owner <code>oakattest_app</code> role. Schema owner credentials exist only inside
+            the one-shot migration task or job.
+          </p>
+        </div>
+
+        <figure class="diagram-figure">
+          <div class="diagram-stage">
+            <svg
+              class="diagram-svg"
+              viewBox="0 0 960 410"
+              role="img"
+              aria-labelledby="arch-svg-title arch-svg-desc"
+            >
+              <title id="arch-svg-title">OakAttest Customer-Tenant Cloud Boundary Architecture</title>
+              <desc id="arch-svg-desc">
+                Diagram showing corporate users authenticating through Entra ID or AWS IAM Identity
+                Center via SAML 2.0 or OIDC into an internal load balancer inside the customer VPC
+                or VNet, reaching stateless web replicas with least-privilege workload identity,
+                separate one-shot migration job, private TLS PostgreSQL with RLS and append-only
+                audit log, encrypted S3 or Azure Blob evidence storage, KMS or Key Vault asymmetric
+                signing keys, and SIEM log streaming.
+              </desc>
+              <defs>
+                <marker
+                  id="arrow-accent"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" style="fill: var(--color-accent)" />
+                </marker>
+                <marker
+                  id="arrow-muted"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" style="fill: var(--color-muted)" />
+                </marker>
+              </defs>
+
+              <!-- Outer Customer Cloud Tenant Boundary -->
+              <rect
+                x="230"
+                y="16"
+                width="714"
+                height="378"
+                rx="8"
+                style="fill: var(--color-paper); stroke: var(--color-accent); stroke-width: 1.5; stroke-dasharray: 6 4"
+              />
+              <text
+                x="248"
+                y="40"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 11px; font-weight: 700"
+              >
+                CUSTOMER AWS ACCOUNT OR AZURE SUBSCRIPTION (PRIVATE VPC / VNET)
+              </text>
+
+              <!-- External Left Column: Users & Corporate IdP -->
+              <rect
+                x="16"
+                y="70"
+                width="180"
+                height="86"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="30"
+                y="94"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 13px; font-weight: 700"
+              >
+                Assessors &amp; Clients
+              </text>
+              <text
+                x="30"
+                y="114"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                VPN / ExpressRoute /
+              </text>
+              <text
+                x="30"
+                y="130"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                Direct Connect / PrivateLink
+              </text>
+
+              <rect
+                x="16"
+                y="224"
+                width="180"
+                height="96"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="30"
+                y="248"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 13px; font-weight: 700"
+              >
+                Corporate IdP
+              </text>
+              <text
+                x="30"
+                y="268"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                Microsoft Entra ID
+              </text>
+              <text
+                x="30"
+                y="284"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                AWS IAM Identity Center
+              </text>
+              <text
+                x="30"
+                y="302"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 10px; font-weight: 600"
+              >
+                SAML 2.0 (SHA-256) / OIDC
+              </text>
+
+              <!-- Internal Ingress -->
+              <rect
+                x="252"
+                y="70"
+                width="148"
+                height="86"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="266"
+                y="94"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                Internal Ingress
+              </text>
+              <text
+                x="266"
+                y="114"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                AWS Internal ALB
+              </text>
+              <text
+                x="266"
+                y="130"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                Azure Internal ACA
+              </text>
+              <text
+                x="266"
+                y="146"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 10px"
+              >
+                TLS 1.3 · Proxy Hop=1
+              </text>
+
+              <!-- Stateless Web Replicas -->
+              <rect
+                x="434"
+                y="62"
+                width="216"
+                height="118"
+                rx="6"
+                style="fill: var(--color-accent); stroke: var(--color-accent); stroke-width: 1"
+              />
+              <text
+                x="450"
+                y="86"
+                style="fill: var(--color-accent-ink); font-family: var(--font-body); font-size: 13px; font-weight: 700"
+              >
+                OakAttest Web Replicas
+              </text>
+              <text
+                x="450"
+                y="106"
+                style="fill: var(--color-accent-tint); font-family: var(--font-body); font-size: 11px"
+              >
+                ECS Fargate / Azure Container Apps
+              </text>
+              <text
+                x="450"
+                y="124"
+                style="fill: var(--color-accent-tint); font-family: var(--font-mono); font-size: 10px"
+              >
+                RUN_MIGRATIONS=false
+              </text>
+              <text
+                x="450"
+                y="140"
+                style="fill: var(--color-accent-tint); font-family: var(--font-mono); font-size: 10px"
+              >
+                DB Role: oakattest_app (RLS)
+              </text>
+              <text
+                x="450"
+                y="156"
+                style="fill: var(--color-accent-tint); font-family: var(--font-mono); font-size: 10px"
+              >
+                Identity: Task Role / Web MI
+              </text>
+
+              <!-- One-shot Migration Task/Job -->
+              <rect
+                x="434"
+                y="214"
+                width="216"
+                height="96"
+                rx="6"
+                style="fill: var(--color-warning-paper); stroke: var(--color-warning-rule); stroke-width: 1"
+              />
+              <text
+                x="450"
+                y="238"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                One-Shot Migration Job
+              </text>
+              <text
+                x="450"
+                y="258"
+                style="fill: var(--color-muted); font-family: var(--font-mono); font-size: 10px"
+              >
+                MIGRATION_ONLY=true
+              </text>
+              <text
+                x="450"
+                y="274"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                Separate Secret + Migrate Identity
+              </text>
+              <text
+                x="450"
+                y="292"
+                style="fill: var(--color-warning); font-family: var(--font-mono); font-size: 10px"
+              >
+                Applies Drizzle + RLS + Audit Grants
+              </text>
+
+              <!-- Right Column: Data & Security Services -->
+              <rect
+                x="694"
+                y="62"
+                width="230"
+                height="74"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="710"
+                y="84"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                Private PostgreSQL (TLS)
+              </text>
+              <text
+                x="710"
+                y="102"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                RDS PG 17 / Azure Flexible Server
+              </text>
+              <text
+                x="710"
+                y="118"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 10px"
+              >
+                RLS + Append-Only audit_log
+              </text>
+
+              <rect
+                x="694"
+                y="150"
+                width="230"
+                height="70"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="710"
+                y="172"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                Evidence Object Storage
+              </text>
+              <text
+                x="710"
+                y="190"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                S3 (SSE-KMS + Object Lock) or
+              </text>
+              <text
+                x="710"
+                y="206"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                Azure Blob (Entra RBAC + User SAS)
+              </text>
+
+              <rect
+                x="694"
+                y="234"
+                width="230"
+                height="66"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="710"
+                y="256"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                HSM / KMS Signing &amp; Secrets
+              </text>
+              <text
+                x="710"
+                y="274"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                AWS KMS RSA-3072 / Azure Key Vault
+              </text>
+              <text
+                x="710"
+                y="289"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 10px"
+              >
+                RSASSA-PSS SHA-256 (PS256)
+              </text>
+
+              <rect
+                x="694"
+                y="314"
+                width="230"
+                height="64"
+                rx="6"
+                style="fill: var(--color-paper-2); stroke: var(--color-rule-2); stroke-width: 1"
+              />
+              <text
+                x="710"
+                y="336"
+                style="fill: var(--color-ink); font-family: var(--font-body); font-size: 12.5px; font-weight: 700"
+              >
+                SIEM &amp; Audit Logging
+              </text>
+              <text
+                x="710"
+                y="354"
+                style="fill: var(--color-muted); font-family: var(--font-body); font-size: 11px"
+              >
+                CloudWatch / Security Lake · Sentinel
+              </text>
+              <text
+                x="710"
+                y="368"
+                style="fill: var(--color-accent); font-family: var(--font-mono); font-size: 10px"
+              >
+                AUDIT_LOG_STDOUT=true (365d)
+              </text>
+
+              <!-- Arrows -->
+              <line
+                x1="196"
+                y1="113"
+                x2="246"
+                y2="113"
+                marker-end="url(#arrow-accent)"
+                style="stroke: var(--color-accent); stroke-width: 1.6"
+              />
+              <line
+                x1="106"
+                y1="156"
+                x2="106"
+                y2="218"
+                marker-end="url(#arrow-muted)"
+                style="stroke: var(--color-muted); stroke-width: 1.4; stroke-dasharray: 4 3"
+              />
+              <line
+                x1="400"
+                y1="113"
+                x2="428"
+                y2="113"
+                marker-end="url(#arrow-accent)"
+                style="stroke: var(--color-accent); stroke-width: 1.6"
+              />
+              <line
+                x1="650"
+                y1="96"
+                x2="688"
+                y2="96"
+                marker-end="url(#arrow-accent)"
+                style="stroke: var(--color-accent); stroke-width: 1.5"
+              />
+              <line
+                x1="650"
+                y1="126"
+                x2="688"
+                y2="180"
+                marker-end="url(#arrow-accent)"
+                style="stroke: var(--color-accent); stroke-width: 1.5"
+              />
+              <line
+                x1="650"
+                y1="146"
+                x2="688"
+                y2="262"
+                marker-end="url(#arrow-accent)"
+                style="stroke: var(--color-accent); stroke-width: 1.5"
+              />
+              <line
+                x1="650"
+                y1="166"
+                x2="688"
+                y2="342"
+                marker-end="url(#arrow-muted)"
+                style="stroke: var(--color-muted); stroke-width: 1.4; stroke-dasharray: 4 3"
+              />
+              <line
+                x1="650"
+                y1="236"
+                x2="688"
+                y2="116"
+                marker-end="url(#arrow-muted)"
+                style="stroke: var(--color-muted); stroke-width: 1.4; stroke-dasharray: 4 3"
+              />
+            </svg>
+          </div>
+          <figcaption class="diagram-caption">
+            Customer-tenant isolation boundary. Web replicas never hold database owner credentials,
+            storage account shared keys, or exportable private signing keys. Swipe horizontally on
+            narrow viewports to inspect every tier.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- Control Matrix -->
+      <section class="doc-section" aria-labelledby="matrix-title">
+        <div class="doc-section-head">
+          <span class="stage-code">0.1 · Cloud Parity Ledger</span>
+          <h2 id="matrix-title">AWS and Azure control equivalence.</h2>
+          <p>
+            Both customer-tenant deployment packs enforce identical application-level and
+            infrastructure-level security invariants.
+          </p>
+        </div>
+
+        <div class="ledger-table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Security Control</th>
+                <th>AWS Customer Tenant (Terraform)</th>
+                <th>Azure Customer Tenant (Bicep)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Security Control"><strong>Private Ingress</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  Internal ALB (<code>internal_alb = true</code>), TLS 1.3 policy
+                  <code>ELBSecurityPolicy-TLS13-1-2-2021-06</code>, invalid headers dropped
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  VNet-integrated Container Apps Environment (<code>internalOnly = true</code>),
+                  HTTPS-only ingress (<code>allowInsecure: false</code>)
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Security Control"><strong>Compute &amp; Supply Chain</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  ECS Fargate in private subnets (<code>assign_public_ip = false</code>),
+                  multi-arch image mirrored into customer ECR
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  Azure Container Apps (min 2 replicas, non-root <code>node</code>), multi-arch
+                  image mirrored into customer ACR
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Security Control"><strong>Evidence Object Storage</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  Amazon S3 with SSE-KMS CMK, S3 Object Lock, versioning, Block Public Access,
+                  TLS-only bucket policy via ECS Task Role
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  Azure Blob Storage with <code>allowSharedKeyAccess: false</code>, Entra Managed
+                  Identity RBAC (<code>Storage Blob Delegator</code>) + User Delegation SAS
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Security Control"><strong>Certification Signing</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  Asymmetric AWS KMS <code>RSA_3072</code> key (<code>RSASSA_PSS_SHA_256</code>) —
+                  private key never leaves KMS
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  Asymmetric Azure Key Vault <code>RSA-3072</code> key (<code>PS256</code>) —
+                  <code>Key Vault Crypto User</code> sign-only RBAC
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Security Control"><strong>Database &amp; RLS</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  Multi-AZ RDS PostgreSQL 17, KMS encrypted, <code>rds.force_ssl = 1</code>, 35-day
+                  backups, separate migration secret &amp; ECS task
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  Private VNet PostgreSQL Flexible Server, <code>require_secure_transport = on</code>,
+                  35-day geo-redundant backups, separate migration identity &amp; ACA Job
+                </td>
+              </tr>
+              <tr>
+                <td data-label="Security Control"><strong>SIEM Audit Stream</strong></td>
+                <td data-label="AWS Customer Tenant">
+                  <code>AUDIT_LOG_STDOUT=true</code> → KMS-encrypted CloudWatch Logs (365-day
+                  retention) → Security Lake / Splunk
+                </td>
+                <td data-label="Azure Customer Tenant">
+                  <code>AUDIT_LOG_STDOUT=true</code> → Log Analytics Workspace (365-day retention) →
+                  Microsoft Sentinel
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Stage 1.0: Provision -->
+      <section class="doc-section" id="stage-provision" aria-labelledby="provision-title">
+        <div class="doc-section-head">
+          <span class="stage-code">1.0 · Provision Infrastructure</span>
+          <h2 id="provision-title">Choose the customer's cloud platform.</h2>
+          <p>
+            Mirror the signed multi-arch container image
+            (<code>ghcr.io/jusso-dev/oakattest:main</code>, built for both
+            <code>linux/amd64</code> and <code>linux/arm64</code> with SBOM and SLSA provenance)
+            into the customer's private container registry before applying.
+          </p>
+        </div>
+
+        <div class="tab-group" data-tabs>
+          <div class="tab-bar" role="tablist" aria-label="Cloud deployment packs">
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-aws"
+              aria-controls="panel-aws"
+              aria-selected="true"
+              tabindex="0"
+            >
+              AWS · Terraform
+            </button>
+            <button
+              class="tab-btn"
+              role="tab"
+              id="tab-azure"
+              aria-controls="panel-azure"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Azure · Bicep
+            </button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-aws" aria-labelledby="tab-aws">
+            <p>
+              Source module:
+              <a
+                href="https://github.com/jusso-dev/OakAttest/tree/main/deploy/aws/terraform"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <code>deploy/aws/terraform/</code>
+              </a>
+            </p>
+
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">bash · AWS Terraform deployment</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-aws-tf">Copy</button>
+              </div>
+              <pre><code id="cmd-aws-tf">cd deploy/aws/terraform
+cp terraform.tfvars.example terraform.tfvars
+# Populate customer vpc_id, private subnets, acm_certificate_arn,
+# app_domain, private ECR image URI, and SAML metadata base64
+
+terraform init
+terraform plan -out tfplan
+terraform apply tfplan
+
+# Print SAML SP URLs (Entity ID, ACS URL, SLO URL) for IdP registration:
+terraform output saml_service_provider_urls</code></pre>
+            </div>
+
+            <div class="doc-callout doc-callout-ok">
+              <strong>Zero static AWS keys:</strong> Terraform wires
+              <code>S3_USE_DEFAULT_CREDENTIAL_CHAIN=true</code>, <code>S3_KMS_KEY_ID</code>, and
+              <code>CERTIFICATION_SIGNING_KEY_ID</code> to the ECS Task Role. No IAM access keys
+              are created.
+            </div>
+          </div>
+
+          <div
+            class="tab-panel"
+            role="tabpanel"
+            id="panel-azure"
+            aria-labelledby="tab-azure"
+            hidden
+          >
+            <p>
+              Source template:
+              <a
+                href="https://github.com/jusso-dev/OakAttest/tree/main/deploy/azure/bicep"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <code>deploy/azure/bicep/</code>
+              </a>
+            </p>
+
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">bash · Azure Bicep deployment (Australia East)</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-azure-bicep">
+                  Copy
+                </button>
+              </div>
+              <pre><code id="cmd-azure-bicep">cd deploy/azure/bicep
+az group create --name rg-oakattest-prod --location australiaeast
+
+export OAK_DB_ADMIN_PASSWORD=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9')
+export OAK_DB_APP_PASSWORD=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9')
+export OAK_BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+export OAK_CRON_SECRET=$(openssl rand -hex 24)
+export OAK_ENTRA_METADATA_B64=$(base64 -w0 entra-federation-metadata.xml)
+
+cp main.bicepparam.example main.bicepparam
+# Edit main.bicepparam with customer ACR image, appOrigin, and Entra security group IDs
+
+az deployment group create \
+  --resource-group rg-oakattest-prod \
+  --template-file main.bicep \
+  --parameters main.bicepparam</code></pre>
+            </div>
+
+            <div class="doc-callout doc-callout-ok">
+              <strong>Zero storage keys:</strong> The Bicep stack sets
+              <code>allowSharedKeyAccess: false</code> on the Storage Account. OakAttest uses its
+              User-Assigned Managed Identity (<code>Storage Blob Data Contributor</code> +
+              <code>Storage Blob Delegator</code>) to mint short-lived User Delegation SAS URLs.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage 2.0: Migrate -->
+      <section class="doc-section" id="stage-migrate" aria-labelledby="migrate-title">
+        <div class="doc-section-head">
+          <span class="stage-code">2.0 · Run Isolated Database Migrations</span>
+          <h2 id="migrate-title">Separate schema administration from web execution.</h2>
+          <p>
+            Web replicas boot with <code>RUN_MIGRATIONS=false</code> and connect only as
+            <code>oakattest_app</code>. Run the dedicated one-shot migration task or job
+            (<code>MIGRATION_ONLY=true</code>) on first deploy and after every release upgrade. It
+            acquires a PostgreSQL advisory lock, applies Drizzle migrations, creates
+            <code>oakattest_app</code> grants, installs append-only triggers on
+            <code>audit_log</code>, enables Postgres Row-Level Security, and seeds global
+            frameworks.
+          </p>
+        </div>
+
+        <div class="doc-grid cols-2">
+          <article class="doc-card">
+            <h3>AWS ECS one-shot migration task</h3>
+            <p>Execute the exact command generated by Terraform outputs:</p>
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">bash · AWS ECS</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-migrate-aws">
+                  Copy
+                </button>
+              </div>
+              <pre><code id="cmd-migrate-aws">$(terraform output -raw run_migration_command)</code></pre>
+            </div>
+          </article>
+
+          <article class="doc-card">
+            <h3>Azure Container Apps migration job</h3>
+            <p>Trigger the manual Container Apps Job provisioned with the migration identity:</p>
+            <div class="code-block">
+              <div class="code-block-head">
+                <span class="code-block-label">bash · Azure CLI</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-migrate-azure">
+                  Copy
+                </button>
+              </div>
+              <pre><code id="cmd-migrate-azure">az containerapp job start \
+  --resource-group rg-oakattest-prod \
+  --name job-oakattest-prod-migrate</code></pre>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Stage 3.0: Verify, Air-Gapped & Operations -->
+      <section class="doc-section" id="stage-verify" aria-labelledby="verify-title">
+        <div class="doc-section-head">
+          <span class="stage-code">3.0 · Verify, Air-Gap &amp; Operate</span>
+          <h2 id="verify-title">Preflight checks, health endpoints, and zero-egress controls.</h2>
+          <p>
+            Validate every production security invariant before handing the workspace to assessors
+            or client stakeholders.
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-head">
+            <span class="code-block-label">bash · Enterprise preflight validator</span>
+            <button class="copy-btn" type="button" data-copy-target="cmd-preflight">Copy</button>
+          </div>
+          <pre><code id="cmd-preflight">npm run deploy:preflight</code></pre>
+        </div>
+
+        <div class="doc-grid cols-3">
+          <article class="doc-card">
+            <h3>Liveness &amp; readiness probes</h3>
+            <ul>
+              <li>
+                <code>GET /api/health/live</code> — fast container liveness check with zero database
+                dependency (prevents restart loops during RDS/Postgres failovers).
+              </li>
+              <li>
+                <code>GET /api/health</code> — readiness check validating database connectivity and
+                reporting active storage backend, SSO lockdown, and air-gapped state.
+              </li>
+            </ul>
+          </article>
+
+          <article class="doc-card">
+            <h3>Air-gapped VPCs / VNets</h3>
+            <ul>
+              <li>
+                Set <code>AIR_GAPPED=true</code> to disable external HaveIBeenPwned API lookups and
+                public GitHub ISM catalogue fetches automatically.
+              </li>
+              <li>
+                Set <code>CRON_ENABLED=false</code> when offloading scheduled jobs to AWS
+                EventBridge Scheduler or Azure Container Apps Jobs.
+              </li>
+            </ul>
+          </article>
+
+          <article class="doc-card">
+            <h3>Proxy &amp; SIEM hardening</h3>
+            <ul>
+              <li>
+                Set <code>TRUSTED_PROXY_COUNT=1</code> and
+                <code>TRUST_CLOUDFLARE_HEADERS=false</code> behind AWS ALB / Azure ingress so
+                <code>X-Forwarded-For</code> cannot be spoofed against tenant IP allowlists.
+              </li>
+              <li>
+                Enable <code>AUDIT_LOG_STDOUT=true</code> for JSON SIEM streaming alongside the
+                append-only PostgreSQL <code>audit_log</code>.
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="doc-next-band" aria-label="Next documentation guide">
+        <div>
+          <h2>Next: Configure Enterprise SSO (SAML 2.0 &amp; OIDC)</h2>
+          <p>
+            Wire Microsoft Entra ID, AWS IAM Identity Center, or Okta with strict SAML2Int
+            signature verification, domain ownership proof, group-to-role mapping, and SSO-only
+            lockdown.
+          </p>
+        </div>
+        <a class="btn btn-outline" href="sso-saml.html">Open SSO &amp; SAML Guide</a>
+      </section>
+    </main>
+
+    <footer class="doc-footer">
+      <span class="doc-footer-brand">OakAttest</span>
+      <nav class="doc-footer-links" aria-label="Footer navigation">
+        <a href="./">Overview</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+        <a href="sso-saml.html">SSO &amp; SAML</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
+      </nav>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>

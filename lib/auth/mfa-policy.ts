@@ -5,6 +5,7 @@ export type MfaMode = 'optional' | 'assessor_required' | 'all_users_required';
 export type MfaPolicy = {
   mfaMode?: MfaMode;
   mfaGracePeriodDays?: number;
+  trustIdpMfa?: boolean;
 };
 
 export function effectiveMfaMode(policy?: MfaPolicy | null): MfaMode {
@@ -36,8 +37,10 @@ export function shouldRequireMfaEnrollment(input: {
   enrolledAt?: Date | null;
   twoFactorEnabled?: boolean | null;
   enforcedAt?: Date | null;
+  idpMfaTrusted?: boolean;
   now?: Date;
 }): boolean {
+  if (input.idpMfaTrusted) return false;
   if (!isMfaRequiredForRoles(input.roles, input.policy)) return false;
   if (input.enrolledAt || input.twoFactorEnabled) return false;
 

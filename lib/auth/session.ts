@@ -7,6 +7,7 @@ import { sessions, users } from '@/db/schema/auth';
 import { tenantMembers, tenants } from '@/db/schema/tenants';
 import { resolveActiveTenant } from '@/lib/auth/active-tenant';
 import { shouldRequireMfaEnrollment, type MfaPolicy } from '@/lib/auth/mfa-policy';
+import { shouldTrustIdpMfa } from '@/lib/auth/sso-policy';
 import type { Role } from '@/lib/rbac/matrix';
 import { auth } from './auth';
 
@@ -71,16 +72,23 @@ export async function assertHumanSessionPolicy(userId: string, sessionId: string
   const [row] = await db
     .select({
       absoluteExpiresAt: sessions.absoluteExpiresAt,
+      authMethod: sessions.authMethod,
+      ssoProviderId: sessions.ssoProviderId,
       accepted: users.dataHandlingAcceptedAt,
       twoFactorEnabled: users.twoFactorEnabled,
       mfaEnrolledAt: users.mfaEnrolledAt,
       mfaEnforcedAt: users.mfaEnforcedAt,
+      disabledAt: users.disabledAt,
+      banned: users.banned,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
     .limit(1);
   if (!row) throw new AuthRequiredAtRouteError();
+  if (row.disabledAt || row.banned) {
+    throw new AuthRequiredAtRouteError();
+  }
   if (row.absoluteExpiresAt.getTime() <= Date.now()) {
     throw new SessionPolicyError('Session exceeded the 12 hour absolute limit.');
   }
@@ -106,13 +114,20 @@ export async function assertHumanSessionPolicy(userId: string, sessionId: string
         ),
       ),
   ]);
+  const policy = (security[0]?.securityPolicy ?? null) as MfaPolicy | null;
+  const idpMfaTrusted = await shouldTrustIdpMfa({
+    authMethod: row.authMethod,
+    ssoProviderId: row.ssoProviderId,
+    tenantTrustIdpMfa: policy?.trustIdpMfa,
+  });
   if (
     shouldRequireMfaEnrollment({
       roles: memberships.map((membership) => membership.role as Role),
-      policy: (security[0]?.securityPolicy ?? null) as MfaPolicy | null,
+      policy,
       enrolledAt: row.mfaEnrolledAt,
       twoFactorEnabled: row.twoFactorEnabled,
       enforcedAt: row.mfaEnforcedAt,
+      idpMfaTrusted,
     })
   ) {
     throw new SessionPolicyError('Enrol multi-factor authentication before continuing.');

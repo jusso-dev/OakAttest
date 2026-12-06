@@ -70,8 +70,8 @@ export function SigningKeysPanel({
           value={kmsKeyArn}
           onChange={(event) => setKmsKeyArn(event.target.value)}
           disabled={!canManage || isPending}
-          placeholder="arn:aws:kms:ap-southeast-2:123456789012:key/..."
-          aria-label="AWS KMS signing key ARN"
+          placeholder="arn:aws:kms:... or https://<vault>.vault.azure.net/keys/<name>/<version>"
+          aria-label="AWS KMS ARN or Azure Key Vault key URL"
         />
         <Button
           variant="primary"

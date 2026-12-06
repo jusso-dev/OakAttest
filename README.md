@@ -440,14 +440,24 @@ npm run screenshots:readme
 
 ## Security and Deployment Notes
 
+- **Customer-tenant AWS & Azure deployment**: Assessors can deploy OakAttest directly
+  inside a customer's AWS account ([`deploy/aws/terraform/`](deploy/aws/terraform/README.md))
+  or Azure subscription ([`deploy/azure/bicep/`](deploy/azure/bicep/README.md)) with zero
+  static cloud keys, private networking, S3/Azure Blob Managed Identity storage, AWS KMS /
+  Azure Key Vault asymmetric certification signing, and SIEM audit streaming. See
+  [docs/ENTERPRISE_DEPLOYMENT.md](docs/ENTERPRISE_DEPLOYMENT.md).
+- **Enterprise SSO (SAML 2.0 & OIDC)**: Supports Microsoft Entra ID, AWS IAM Identity
+  Center, Okta, and generic SAML 2.0 / OIDC with strict SAML2Int signature & timestamp
+  verification, cross-tenant domain fencing, group-to-role mapping, SSO-only lockdown,
+  and audited break-glass accounts. See [docs/SSO_SAML.md](docs/SSO_SAML.md).
 - OakAttest is self-hosted. Residency, backup, logging, and object-storage
   claims depend on the deployment environment you operate.
 - MFA is optional by default for local/self-installed use, but strongly
-  encouraged for assessor-side accounts.
-- Evidence and exported files are intended for S3-compatible object storage,
-  including Cloudflare R2.
-- Audit logs are append-only at the application layer and are presented with
-  actor email addresses rather than opaque user IDs.
+  encouraged for assessor-side accounts (or delegated to IdP Conditional Access via SSO).
+- Evidence and exported files support AWS S3 (IAM role + SSE-KMS), Azure Blob Storage
+  (Managed Identity + User Delegation SAS), and Cloudflare R2.
+- Audit logs are append-only at the database role level and can stream structured JSON
+  events to stdout (`AUDIT_LOG_STDOUT=true`) for CloudWatch / Security Lake / Sentinel.
 - Do not upload assessment material you are not authorised to store in the
   deployment.
 

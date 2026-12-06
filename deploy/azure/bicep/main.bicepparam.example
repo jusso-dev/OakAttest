@@ -1,0 +1,36 @@
+using './main.bicep'
+
+// Customer-tenant Azure deployment in Australia East with VNet-isolated
+// Container Apps, Entra RBAC Blob Storage (zero shared keys), Azure Key Vault
+// asymmetric RSA-3072 certification signing, and Microsoft Entra ID SAML 2.0 SSO.
+
+param namePrefix = 'oakattest'
+param environment = 'prod'
+param location = 'australiaeast'
+param appOrigin = 'https://irap.customer.gov.au'
+param containerImage = 'customeracr.azurecr.io/oakattest:main'
+param internalOnly = true
+param minReplicas = 2
+param maxReplicas = 6
+param airGapped = true
+
+// Supply strong generated secrets via CLI / Key Vault parameter references:
+param dbAdminPassword = readEnvironmentVariable('OAK_DB_ADMIN_PASSWORD')
+param dbAppPassword = readEnvironmentVariable('OAK_DB_APP_PASSWORD')
+param betterAuthSecret = readEnvironmentVariable('OAK_BETTER_AUTH_SECRET')
+param cronSecret = readEnvironmentVariable('OAK_CRON_SECRET')
+
+// Microsoft Entra ID SAML 2.0 SSO (pre-wired at boot)
+param ssoEnforceOnly = true
+param ssoBreakGlassEmails = 'breakglass@assessor-firm.com.au'
+param ssoBootstrapEnabled = true
+param ssoBootstrapProviderId = 'entra-id'
+param ssoBootstrapProtocol = 'saml'
+param ssoBootstrapDisplayName = 'Microsoft Entra ID'
+param ssoBootstrapDomains = 'customer.gov.au,assessor-firm.com.au'
+param ssoBootstrapSamlMetadataXmlBase64 = readEnvironmentVariable('OAK_ENTRA_METADATA_B64')
+param ssoBootstrapJitProvisioning = true
+param ssoBootstrapDefaultRole = 'none'
+param ssoBootstrapGroupClaim = 'http://schemas.microsoft.com/ws/2008/06/identity/claims/groups'
+param ssoBootstrapGroupRoleMappingJson = '{"00000000-0000-0000-0000-000000000001":"tenant_owner","00000000-0000-0000-0000-000000000002":"assessor_admin"}'
+param ssoBootstrapTrustIdpMfa = true

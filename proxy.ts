@@ -29,7 +29,7 @@ const PUBLIC_PATHS = [
 
 function isPublic(pathname: string): boolean {
   if (pathname.startsWith('/api/auth')) return true;
-  if (pathname === '/api/health') return true;
+  if (pathname === '/api/health' || pathname.startsWith('/api/health/')) return true;
   // MCP has its own tenant-scoped bearer authentication in the route handler.
   if (pathname === '/api/mcp') return true;
   // Cron calls this with x-cron-secret. The route still rejects everyone else.

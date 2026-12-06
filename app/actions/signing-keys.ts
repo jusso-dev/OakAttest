@@ -11,15 +11,16 @@ import { auditLog } from '@/db/schema/audit';
 import { requireSession } from '@/lib/auth/session';
 import { ACTIONS } from '@/lib/rbac/matrix';
 import { requirePermission } from '@/lib/rbac/require';
-import { fetchKmsPublicKey } from '@/lib/security/signing';
+import { detectCloudSigningKeyProvider, fetchKmsPublicKey } from '@/lib/security/signing';
 
 const registerSchema = z.object({
   tenantId: z.string().uuid(),
   kmsKeyArn: z
     .string()
-    .regex(
-      /^arn:[^:]+:kms:[^:]+:\d{12}:key\/[0-9a-fA-F-]{36}$/,
-      'Enter a valid AWS KMS asymmetric key ARN.',
+    .trim()
+    .refine(
+      (value) => detectCloudSigningKeyProvider(value) !== null,
+      'Enter a valid AWS KMS asymmetric key ARN or Azure Key Vault key URL.',
     ),
 });
 
@@ -37,7 +38,7 @@ export async function registerTenantKmsSigningKey(input: z.infer<typeof register
     tenantId: data.tenantId,
   });
 
-  const { publicKey, fingerprint } = await fetchKmsPublicKey(data.kmsKeyArn);
+  const { publicKey, fingerprint, keyType } = await fetchKmsPublicKey(data.kmsKeyArn);
   const now = new Date();
   const hdrs = await headers();
   const id = crypto.randomUUID();
@@ -56,7 +57,7 @@ export async function registerTenantKmsSigningKey(input: z.infer<typeof register
     await tx.insert(tenantSigningKeys).values({
       id,
       tenantId: data.tenantId,
-      keyType: 'aws_kms_asymmetric_rsa_pss_sha256',
+      keyType,
       publicKey,
       kmsKeyArn: data.kmsKeyArn,
       fingerprint,

@@ -1,6 +1,9 @@
 import cron from 'node-cron';
+import { sql } from 'drizzle-orm';
+import { db } from '@/lib/db/client';
 import { syncAvailableIsmReleases } from '@/lib/frameworks/sync';
 import { runDueAssuranceConnectors } from '@/lib/connectors/run';
+import { isAirGappedMode } from '@/lib/auth/sso-config';
 
 export type JobStatus = {
   name: string;
@@ -21,11 +24,15 @@ type CronTask = ReturnType<typeof cron.schedule>;
 const jobDefinitions = [
   {
     name: 'ISM releases',
+    lockKey: 782462101,
+    requiresOutboundNetwork: true,
     schedule: process.env.ISM_RELEASE_SYNC_CRON ?? '0 3 * * *',
     run: async () => syncAvailableIsmReleases(),
   },
   {
     name: 'Assurance connectors',
+    lockKey: 782462102,
+    requiresOutboundNetwork: false,
     schedule: process.env.ASSURANCE_CONNECTOR_CRON ?? '*/5 * * * *',
     run: async () => runDueAssuranceConnectors(),
   },
@@ -69,22 +76,64 @@ function ensureStatus(name: string, schedule: string) {
   return status;
 }
 
+async function withAdvisoryLock<T>(
+  lockKey: number,
+  fn: () => Promise<T>,
+): Promise<{ acquired: boolean; result?: T }> {
+  // Uses transaction-scoped advisory lock (`pg_try_advisory_xact_lock`) or
+  // session lock inside a short check; we use a session advisory lock paired
+  // with explicit unlock in finally so multi-replica ECS / Azure Container Apps
+  // instances never execute the same scheduled job concurrently.
+  let acquired = false;
+  try {
+    const rows = await db.execute<{ locked: boolean }>(
+      sql`select pg_try_advisory_lock(${lockKey}) as locked`,
+    );
+    acquired = Boolean(rows[0]?.locked);
+  } catch {
+    // If DB is temporarily unavailable, skip cleanly rather than running unsafely.
+    return { acquired: false };
+  }
+
+  if (!acquired) return { acquired: false };
+  try {
+    const result = await fn();
+    return { acquired: true, result };
+  } finally {
+    await db
+      .execute(sql`select pg_advisory_unlock(${lockKey})`)
+      .catch(() => {});
+  }
+}
+
 async function runJob(jobName: string): Promise<boolean> {
   const job = jobDefinitions.find((definition) => definition.name === jobName);
   if (!job) throw new Error(`Unknown job: ${jobName}`);
+
+  if (job.requiresOutboundNetwork && isAirGappedMode()) {
+    return false;
+  }
 
   const running = runningSet();
   if (running.has(job.name)) return false;
   running.add(job.name);
 
   const status = ensureStatus(job.name, job.schedule);
-  status.lastRunAt = new Date().toISOString();
-  status.lastCompletedAt = null;
-  status.lastStatus = 'running';
-  status.lastError = null;
 
   try {
-    const result = await job.run();
+    const lockedRun = await withAdvisoryLock(job.lockKey, async () => {
+      status.lastRunAt = new Date().toISOString();
+      status.lastCompletedAt = null;
+      status.lastStatus = 'running';
+      status.lastError = null;
+      return job.run();
+    });
+
+    if (!lockedRun.acquired) {
+      return false;
+    }
+
+    const result = lockedRun.result!;
     if (result.errorCount > 0) {
       status.lastStatus = 'error';
       status.lastError = result.errors.join('; ');
@@ -92,11 +141,12 @@ async function runJob(jobName: string): Promise<boolean> {
       status.lastStatus = 'success';
       status.lastError = null;
     }
+    status.lastCompletedAt = new Date().toISOString();
   } catch (err) {
     status.lastStatus = 'error';
     status.lastError = (err as Error).message;
-  } finally {
     status.lastCompletedAt = new Date().toISOString();
+  } finally {
     running.delete(job.name);
   }
   return true;
@@ -129,11 +179,20 @@ export async function triggerJob(jobName: string): Promise<{ success: boolean; e
 }
 
 export function startCronJobs(): void {
+  if (process.env.CRON_ENABLED === 'false') {
+    console.info('[cron] In-process cron disabled (CRON_ENABLED=false).');
+    return;
+  }
+
   const tasks = taskMap();
   const timezone = process.env.CRON_TIMEZONE ?? 'Australia/Sydney';
 
   for (const job of jobDefinitions) {
     ensureStatus(job.name, job.schedule);
+    if (job.requiresOutboundNetwork && isAirGappedMode()) {
+      console.info(`[cron] Skipping ${job.name} in air-gapped mode.`);
+      continue;
+    }
     if (tasks.has(job.name)) continue;
     if (!cron.validate(job.schedule)) {
       console.error(`[cron] Invalid schedule for ${job.name}: ${job.schedule}`);
