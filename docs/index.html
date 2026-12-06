@@ -102,7 +102,8 @@
       <nav class="top-nav" aria-label="Primary navigation">
         <a href="#workflow">Workflow</a>
         <a href="#screenshots">Screenshots</a>
-        <a href="#deployment">Deployment</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+        <a href="sso-saml.html">SSO &amp; SAML</a>
         <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
       </nav>
     </header>
@@ -121,8 +122,9 @@
             maintenance.
           </p>
           <div class="hero-actions">
-            <a class="button primary" href="#screenshots">View the product</a>
-            <a class="button secondary" href="#deployment">See deployment model</a>
+            <a class="button primary" href="enterprise-deployment.html">AWS &amp; Azure deploy</a>
+            <a class="button secondary" href="sso-saml.html">SSO &amp; SAML guide</a>
+            <a class="button secondary" href="#screenshots">Screenshots</a>
           </div>
         </div>
         <figure class="hero-frame" aria-label="OakAttest engagement overview screenshot">
@@ -412,6 +414,14 @@
         </div>
         <div class="capability-table" role="table" aria-label="OakAttest capability summary">
           <div role="row">
+            <strong role="cell">Enterprise SSO &amp; auth</strong>
+            <span role="cell">SAML 2.0 and OIDC (Microsoft Entra ID, AWS IAM Identity Center, Okta) with signed assertions, InResponseTo replay protection, SHA-256+ enforcement, domain ownership verification, group-to-role mapping, SSO-only lockdown and audited break-glass.</span>
+          </div>
+          <div role="row">
+            <strong role="cell">Customer-tenant cloud</strong>
+            <span role="cell">Turnkey AWS Terraform (ECS Fargate, RDS, S3 Object Lock, KMS RSA-3072 signing) and Azure Bicep (Container Apps, private Postgres, Entra RBAC Blob Storage, Key Vault signing) packs with zero static cloud keys and SIEM audit streaming.</span>
+          </div>
+          <div role="row">
             <strong role="cell">Organisation controls</strong>
             <span role="cell">Tenant roles, engagement-scoped client access, invitations, branding and IP allowlist administration.</span>
           </div>
@@ -451,22 +461,27 @@
           <p class="eyebrow">Deployment posture</p>
           <h2>Open source, self-hostable and careful about responsibility.</h2>
           <p>
-            OakAttest is designed for deployments where assessment material,
-            evidence and audit history need clear ownership. It does not claim
-            that ASD certifies, endorses or approves a system. It helps assessor
-            firms and clients collect and structure the artefacts that inform
-            the relevant authorisation decision under Australian Government
-            cyber security guidance.
+            OakAttest is designed for customer-tenant deployments inside an
+            organisation's own AWS account or Microsoft Azure subscription so
+            assessment material, evidence and audit history never leave the
+            customer boundary. It does not claim that ASD certifies, endorses or
+            approves a system. It helps assessor firms and clients collect and
+            structure the artefacts that inform the relevant authorisation
+            decision under Australian Government cyber security guidance.
           </p>
+          <div class="deployment-actions">
+            <a class="button secondary" href="enterprise-deployment.html">AWS &amp; Azure deployment guide</a>
+            <a class="button secondary" href="sso-saml.html">Enterprise SSO &amp; SAML guide</a>
+          </div>
         </div>
         <div class="deployment-steps">
           <article>
-            <span>Stack</span>
-            <p>Next.js, PostgreSQL, Drizzle, Better Auth, S3-compatible storage and React Email.</p>
+            <span>AWS &amp; Azure IaC</span>
+            <p>Turnkey Terraform (ECS Fargate, RDS, S3 SSE-KMS, KMS signing) and Bicep (Container Apps, private Postgres, Entra RBAC Blob, Key Vault signing).</p>
           </article>
           <article>
-            <span>Install</span>
-            <p>Run locally with Docker, migrate and seed the database, then start the app with npm.</p>
+            <span>Identity &amp; SSO</span>
+            <p>Hardened SAML 2.0 and OIDC for Microsoft Entra ID, AWS IAM Identity Center and Okta with zero-click-ops IaC bootstrap and SSO-only mode.</p>
           </article>
           <article>
             <span>Licence</span>
@@ -480,7 +495,10 @@
       <span>OakAttest</span>
       <span>
         Open-source IRAP assessment workspace for Australia.
-        <a href="https://github.com/jusso-dev/OakAttest">View the repository</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a> ·
+        <a href="sso-saml.html">SSO &amp; SAML</a> ·
+        <a href="privacy.html">Privacy</a> ·
+        <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
       </span>
     </footer>
 

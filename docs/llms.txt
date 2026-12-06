@@ -30,6 +30,8 @@ OakAttest is a self-hostable workspace for running IRAP assessment work against 
 ## Useful Links
 
 - [OakAttest showcase](https://jusso-dev.github.io/OakAttest/): Product overview, screenshots and deployment posture.
+- [Enterprise AWS & Azure deployment guide](https://jusso-dev.github.io/OakAttest/enterprise-deployment.html): Customer-tenant Terraform (AWS) and Bicep (Azure) packs, zero-static-key IAM/Managed Identity storage, KMS/Key Vault signing, privilege-separated DB migrations, air-gapped mode, and SIEM streaming.
+- [Enterprise SSO & SAML 2.0 guide](https://jusso-dev.github.io/OakAttest/sso-saml.html): Hardened SAML 2.0 and OIDC SSO setup for Microsoft Entra ID, AWS IAM Identity Center and Okta with SAML2Int enforcement, domain ownership verification, group-to-role mapping and SSO-only lockdown.
 - [GitHub repository](https://github.com/jusso-dev/OakAttest): Source code, README, local development instructions and licence.
 - [README](https://github.com/jusso-dev/OakAttest#readme): Detailed capabilities, screenshots, roles and local setup.
 

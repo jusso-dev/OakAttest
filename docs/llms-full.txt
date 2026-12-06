@@ -25,7 +25,10 @@ OakAttest helps teams manage practical IRAP assessment work:
 - Residual risk capture using a likelihood and impact matrix.
 - Certification readiness checks before signing.
 - SSP bundle export as a zip containing PDF, Excel workbook and boundary diagram image.
-- Versioned generated files with R2/S3 storage support and admin delete flow.
+- Versioned generated files with AWS S3 (IAM role + SSE-KMS), Azure Blob Storage (Managed Identity + User Delegation SAS) and R2 support.
+- Asymmetric HSM/KMS certification bundle signing via AWS KMS (RSA-3072) or Azure Key Vault (PS256).
+- Enterprise SAML 2.0 and OIDC Single Sign-On for Microsoft Entra ID, AWS IAM Identity Center and Okta with SAML2Int signed assertions, InResponseTo replay protection, domain ownership verification, group-to-role mapping, SSO-only lockdown and audited break-glass accounts.
+- Turnkey customer-tenant AWS Terraform (`deploy/aws/terraform/`) and Azure Bicep (`deploy/azure/bicep/`) IaC deployment packs with private networking, zero static keys, privilege-separated migration jobs, air-gapped mode and SIEM JSON audit streaming.
 - Tenant MFA, retention and reassessment policy settings.
 - Append-only audit log with search, filters, sorting and pagination.
 

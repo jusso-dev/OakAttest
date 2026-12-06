@@ -21,10 +21,12 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  overflow-x: clip;
   background:
     linear-gradient(90deg, oklch(93.8% 0.025 145 / 0.42) 1px, transparent 1px),
     linear-gradient(180deg, oklch(93.8% 0.025 145 / 0.42) 1px, transparent 1px),
@@ -115,6 +117,7 @@ code {
   font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .top-nav a:hover,
@@ -201,6 +204,7 @@ h3 {
   padding: 0 18px;
   font-weight: 800;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .button.primary {
@@ -450,6 +454,24 @@ h3 {
 
 .deployment-copy h2 {
   max-width: 720px;
+}
+
+.deployment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.deployment-actions .button.secondary {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--oak);
+}
+
+.deployment-actions .button.secondary:hover,
+.deployment-actions .button.secondary:focus-visible {
+  background: var(--mist);
 }
 
 .deployment-steps {
