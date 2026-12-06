@@ -4,15 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy Policy | OakAttest</title>
-    <meta name="description" content="How OakAttest handles privacy for its documentation pages and self-hosted deployments under the Privacy Act 1988 and the Australian Privacy Principles." />
+    <meta
+      name="description"
+      content="How OakAttest handles privacy for its documentation pages and self-hosted deployments under the Privacy Act 1988 and the Australian Privacy Principles."
+    />
     <meta name="robots" content="index, follow" />
     <link rel="icon" href="assets/oak-attest-mark.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#top">Skip to content</a>
+
     <header class="site-header">
       <a class="brand" href="./" aria-label="OakAttest home">
-        <img src="assets/oak-attest-mark.png" alt="" width="44" height="50" />
+        <img src="assets/oak-attest-mark.png" alt="" width="30" height="34" />
         <span>OakAttest</span>
       </a>
       <nav class="top-nav" aria-label="Primary navigation">
@@ -21,36 +26,95 @@
         <a href="sso-saml.html">SSO &amp; SAML</a>
         <a href="privacy.html" aria-current="page">Privacy</a>
       </nav>
+      <div class="header-cta">
+        <a class="header-cta-btn" href="https://github.com/jusso-dev/OakAttest">GitHub</a>
+        <details class="doc-mobile-menu">
+          <summary aria-label="Open navigation menu">Menu</summary>
+          <nav class="doc-mobile-drawer" aria-label="Mobile navigation">
+            <a href="./">Overview</a>
+            <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+            <a href="sso-saml.html">SSO &amp; SAML</a>
+            <a href="privacy.html" aria-current="page">Privacy</a>
+            <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
+          </nav>
+        </details>
+      </div>
     </header>
 
     <main id="top" class="search-fit">
-      <div class="section-heading wide">
+      <article class="prose-card">
+        <p class="eyebrow">Privacy Act 1988 (Cth) · Australian Privacy Principles</p>
         <h1>Privacy Policy</h1>
-        <p>This Privacy Policy explains how personal information is handled across the OakAttest documentation pages and self-hosted OakAttest deployments with reference to the Privacy Act 1988 (Cth) and the Australian Privacy Principles.</p>
-        <p>OakAttest is open-source software designed for self-hosted deployment. Organisations operating their own OakAttest instances control their own hosting, subprocessors, retention, and privacy notices.</p>
+        <p>
+          This Privacy Policy explains how personal information is handled across the OakAttest
+          documentation pages and self-hosted OakAttest deployments with reference to the Privacy
+          Act 1988 (Cth) and the Australian Privacy Principles.
+        </p>
+        <p>
+          OakAttest is open-source software designed for self-hosted and customer-tenant cloud
+          deployment. Organisations operating their own OakAttest instances control their own
+          hosting, subprocessors, retention, and privacy notices.
+        </p>
 
         <h2>1. Documentation pages</h2>
-        <p>These static documentation pages do not set tracking, advertising, or analytics cookies and do not collect form submissions. The static hosting provider (GitHub Pages) may process standard HTTP request logs such as requested path, timestamp, IP address, and browser user agent in accordance with its privacy statement.</p>
+        <p>
+          These static documentation pages do not set tracking, advertising, or analytics cookies
+          and do not collect form submissions. The static hosting provider (GitHub Pages) may
+          process standard HTTP request logs such as requested path, timestamp, IP address, and
+          browser user agent in accordance with its privacy statement.
+        </p>
 
         <h2>2. Self-hosted OakAttest deployments</h2>
-        <p>Inside a self-hosted OakAttest instance, the operating organisation may collect Personal Information necessary to run assessments, including name, email address, organisation, role, authentication identifiers, tenant and workspace records, engagement and assessment data, evidence files and metadata, findings, assessor notes, export records, and append-only audit logs.</p>
-        <p>OakAttest does not require Sensitive Information (as defined in the Privacy Act 1988 (Cth)) as a condition of use, though uploaded evidence or notes may contain it depending on assessment scope.</p>
+        <p>
+          Inside a self-hosted OakAttest instance, the operating organisation may collect Personal
+          Information necessary to run assessments, including name, email address, organisation,
+          role, authentication identifiers (including SAML 2.0 / OIDC identity claims), tenant and
+          workspace records, engagement and assessment data, evidence files and metadata, findings,
+          assessor notes, export records, and append-only audit logs.
+        </p>
+        <p>
+          OakAttest does not require Sensitive Information (as defined in the Privacy Act 1988
+          (Cth)) as a condition of use, though uploaded evidence or notes may contain it depending
+          on assessment scope.
+        </p>
 
         <h2>3. Security, access and correction</h2>
-        <p>OakAttest provides tenant scoping, role-based access controls, append-only audit logging, private evidence storage, encryption in transit, and controlled downloads. Access, correction, deletion, retention, and Notifiable Data Breaches obligations for data stored in a deployment are managed by the organisation operating that deployment.</p>
+        <p>
+          OakAttest provides tenant scoping with PostgreSQL Row-Level Security, role-based access
+          controls, append-only audit logging, private evidence storage, encryption in transit, and
+          controlled downloads. Access, correction, deletion, retention, and Notifiable Data
+          Breaches obligations for data stored in a deployment are managed by the organisation
+          operating that deployment.
+        </p>
 
         <h2>4. Complaints and enquiries</h2>
-        <p>For questions, access requests, or complaints regarding data stored in an OakAttest deployment, contact the deployment administrator. If a privacy complaint remains unresolved, you may refer the matter to the Office of the Australian Information Commissioner at <a href="https://www.oaic.gov.au/privacy/privacy-complaints">https://www.oaic.gov.au/privacy/privacy-complaints</a> or by phone on 1300 363 992.</p>
-        <p>For software issues or security reports affecting OakAttest itself, use the <a href="https://github.com/jusso-dev/OakAttest">OakAttest GitHub repository</a> or <a href="https://github.com/jusso-dev/OakAttest/security/advisories/new">GitHub Security Advisories</a>.</p>
-      </div>
+        <p>
+          For questions, access requests, or complaints regarding data stored in an OakAttest
+          deployment, contact the deployment administrator. If a privacy complaint remains
+          unresolved, you may refer the matter to the Office of the Australian Information
+          Commissioner at
+          <a href="https://www.oaic.gov.au/privacy/privacy-complaints">oaic.gov.au/privacy/privacy-complaints</a>
+          or by phone on 1300 363 992.
+        </p>
+        <p>
+          For software issues or security reports affecting OakAttest itself, use the
+          <a href="https://github.com/jusso-dev/OakAttest">OakAttest GitHub repository</a> or
+          <a href="https://github.com/jusso-dev/OakAttest/security/advisories/new">GitHub Security Advisories</a>.
+        </p>
+      </article>
     </main>
 
     <footer class="site-footer">
-      <span>OakAttest</span>
-      <span>
-        Open-source IRAP assessment workspace for Australia.
+      <span class="site-footer-brand">OakAttest</span>
+      <div class="site-footer-links">
+        <a href="./">Overview</a>
+        <a href="enterprise-deployment.html">AWS &amp; Azure</a>
+        <a href="sso-saml.html">SSO &amp; SAML</a>
         <a href="privacy.html">Privacy</a>
-      </span>
+        <a href="https://github.com/jusso-dev/OakAttest">GitHub</a>
+      </div>
     </footer>
+
+    <script src="site.js"></script>
   </body>
 </html>

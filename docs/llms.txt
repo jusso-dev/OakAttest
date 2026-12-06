@@ -1,42 +1,27 @@
 # OakAttest
 
-> Open-source IRAP assessment software for Australian assessor firms and client organisations.
+> Open-source IRAP, ISM, Essential Eight, ISO 27001, SOC 2 and continuous assurance workspace for Australian assessor firms and customer-tenant cloud deployments.
 
-OakAttest is a self-hostable workspace for running IRAP assessment work against the Australian Government Information Security Manual (ISM). It supports scoping, assessment boundaries, ISM applicability, evidence collection, fieldwork, Essential Eight assessment, findings, residual risk, certification records, SSP bundle exports and ongoing compliance maintenance.
+OakAttest is self-hostable AGPL-3.0 software designed to run directly inside a customer's own AWS account or Microsoft Azure subscription. It covers the full six-stage ISM assurance lifecycle, Essential Eight (ASD Aug 2024 workpapers), multi-framework packs, continuous assurance connectors, Trust Portal publishing, automated security questionnaires, operational GRC, ISO 27001/SOC 2 audit readiness, Burl AI, Streamable HTTP MCP automation, and hardened SAML 2.0 / OIDC SSO.
 
-## Core Topics
+## Web Documentation
 
-- IRAP assessment software for Australia
-- Open-source IRAP and ISM assessment workspace
-- Australian Information Security Manual (ISM) control assessment
-- IRAP assessor collaboration with client organisations
-- Assessment boundary diagrams and Cloud IRAP context
-- System Security Plan (SSP) artefacts and SSP Annex data
-- Evidence collection, review, findings and residual risk
-- Microsoft 365 and Google Workspace evidence exports mapped to ISM review
-- OFFICIAL: Sensitive and PROTECTED assessment workflows
-- Essential Eight visibility and Australian Government cyber security evidence
-- Certification readiness, reassessment scheduling and ongoing compliance
-- Self-hosted assessment tooling with audit history
+- [OakAttest Home & Product Showcase](https://jusso-dev.github.io/OakAttest/): Overview, six-stage assurance lifecycle, interactive fresh screenshots and capability ledger.
+- [Enterprise AWS & Azure Customer-Tenant Deployment](https://jusso-dev.github.io/OakAttest/enterprise-deployment.html): Turnkey Terraform (AWS ECS Fargate, RDS, S3 Object Lock, KMS RSA-3072) and Bicep (Azure Container Apps, private Postgres, Entra RBAC Blob Storage, Key Vault PS256) guides, air-gapped posture, and preflight checks.
+- [Enterprise SSO & SAML 2.0 / OIDC Guide](https://jusso-dev.github.io/OakAttest/sso-saml.html): SAML2Int and OIDC hardening, Microsoft Entra ID, AWS IAM Identity Center and Okta setup, DNS TXT domain verification, group-to-role mapping, SSO-only mode, and audited break-glass recovery.
+- [Privacy Policy](https://jusso-dev.github.io/OakAttest/privacy.html): Privacy Act 1988 (Cth) and Australian Privacy Principles posture.
 
-## Primary Users
+## Repository Reference Guides
 
-- ASD-registered IRAP assessor firms
-- Lead assessors and assessors
-- Assessor administrators
-- Client administrators and contributors
-- Read-only observers, peer reviewers and ASD liaison stakeholders
-
-## Useful Links
-
-- [OakAttest showcase](https://jusso-dev.github.io/OakAttest/): Product overview, screenshots and deployment posture.
-- [Enterprise AWS & Azure deployment guide](https://jusso-dev.github.io/OakAttest/enterprise-deployment.html): Customer-tenant Terraform (AWS) and Bicep (Azure) packs, zero-static-key IAM/Managed Identity storage, KMS/Key Vault signing, privilege-separated DB migrations, air-gapped mode, and SIEM streaming.
-- [Enterprise SSO & SAML 2.0 guide](https://jusso-dev.github.io/OakAttest/sso-saml.html): Hardened SAML 2.0 and OIDC SSO setup for Microsoft Entra ID, AWS IAM Identity Center and Okta with SAML2Int enforcement, domain ownership verification, group-to-role mapping and SSO-only lockdown.
-- [GitHub repository](https://github.com/jusso-dev/OakAttest): Source code, README, local development instructions and licence.
-- [README](https://github.com/jusso-dev/OakAttest#readme): Detailed capabilities, screenshots, roles and local setup.
-
-## Positioning Notes
-
-OakAttest is not an ASD certification, endorsement or approval system. It helps assessor firms and client organisations collect, structure and export evidence and assessment artefacts that can support the relevant authorisation decision.
-
-OakAttest is AGPL-3.0-or-later licensed and designed for self-hosted or controlled deployments where evidence, audit history and assessment material need clear ownership.
+- [README](https://github.com/jusso-dev/OakAttest/blob/main/README.md): Capabilities, roles, local setup and screenshot generation.
+- [Architecture](https://github.com/jusso-dev/OakAttest/blob/main/docs/ARCHITECTURE.md): System design, PostgreSQL RLS, append-only audit trail and cryptographic signing.
+- [ISM Assurance Lifecycle](https://github.com/jusso-dev/OakAttest/blob/main/docs/ASSURANCE_LIFECYCLE.md): Six-stage scoping, risk treatment, acceptance, authorisation and continuous monitoring.
+- [Framework Packs](https://github.com/jusso-dev/OakAttest/blob/main/docs/FRAMEWORK_PACKS.md): ISM, NIST SP 800-53, FedRAMP, PSPF, ISO 27001, SOC 2 and custom framework builder.
+- [Connectors & Evidence Reuse](https://github.com/jusso-dev/OakAttest/blob/main/docs/CONNECTORS_AND_EVIDENCE_REUSE.md): Role-only AWS Security Hub connector and same-client evidence reuse.
+- [Client Trust Portal](https://github.com/jusso-dev/OakAttest/blob/main/docs/TRUST_PORTAL.md): Immutable PUBLIC snapshots, cryptographic verification and expiring audited PDF access.
+- [Security Questionnaires](https://github.com/jusso-dev/OakAttest/blob/main/docs/QUESTIONNAIRES.md): CSV/XLSX/DOCX/PDF intake, citations, Burl drafts and four-eyes approval.
+- [Operational GRC](https://github.com/jusso-dev/OakAttest/blob/main/docs/OPERATIONAL_GRC.md): Policies, personnel assurance, access reviews and vendor risk monitoring.
+- [MCP Automation](https://github.com/jusso-dev/OakAttest/blob/main/docs/MCP.md): Authenticated Streamable HTTP MCP server (`/api/mcp`).
+- [Enterprise Deployment (Markdown)](https://github.com/jusso-dev/OakAttest/blob/main/docs/ENTERPRISE_DEPLOYMENT.md)
+- [SSO & SAML (Markdown)](https://github.com/jusso-dev/OakAttest/blob/main/docs/SSO_SAML.md)
+- [RBAC Matrix](https://github.com/jusso-dev/OakAttest/blob/main/docs/RBAC.md)

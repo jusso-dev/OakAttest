@@ -1,76 +1,42 @@
-# OakAttest: Open-source IRAP Assessment Workspace
+# OakAttest — Complete Documentation Summary
 
-OakAttest is an open-source IRAP assessment workspace for ASD-registered assessor firms and the client organisations they assess. It is designed for Australian cyber security assessment work and supports the assessment lifecycle from organisation setup through scoping, evidence collection, fieldwork, Essential Eight assessment, findings, certification and ongoing compliance maintenance.
+## Product Overview
 
-## What OakAttest Does
+OakAttest is open-source (AGPL-3.0-or-later), zero-paywall IRAP, ISM, Essential Eight, ISO/IEC 27001, SOC 2 and continuous assurance software for ASD-registered assessor firms and client organisations in Australia. Built on Next.js 16 (App Router), PostgreSQL with Row-Level Security (RLS) and privilege separation (`oakattest_admin` vs `oakattest_app`), Drizzle ORM, and Better Auth.
 
-OakAttest helps teams manage practical IRAP assessment work:
+OakAttest does not claim that ASD certifies, endorses, or approves a system. It structures assessment boundaries, controls, evidence, residual risk, signed authorisation artefacts and continuous monitoring to support formal authorisation decisions.
 
-- Organisation-first onboarding for assessor firms.
-- Tenant roles and engagement-scoped client access.
-- IRAP engagement workflow covering scoping, evidence, fieldwork, findings, certification and maintenance.
-- Assessment coverage dashboard for blockers across controls, evidence, findings, SSP material, Essential Eight and certification.
-- Essential Eight target maturity profiles, strategy assessment records, evidence fields, history and report tracking.
-- ACSC ISM OSCAL import support for current releases, selected releases, bundled local seed data and unused revision removal.
-- ISM revision compare and migration prompts for engagements pinned to older releases.
-- ISM control applicability worksheet with chapter, sub-chapter, status and search filters.
-- Per-control CAF assessment record fields for assessment methods, assessment objects, evidence quality and evidence limitations.
-- Versioned SSP section editing with assessor comments and implementation statement history.
-- React Flow system boundary drawer with typed components, boundary boxes, edge persistence and exported boundary PNGs.
-- Cloud IRAP engagement mode for AWS, Azure and Google Cloud workloads up to PROTECTED.
-- Evidence request, upload, review and CVE/SBOM import workflows.
-- Enterprise evidence guidance and CSV analysis for Microsoft 365 Secure Score, Microsoft Entra authentication methods, Microsoft Purview Compliance Manager, Microsoft Defender Vulnerability Management, Google Workspace security exports and Google audit exports.
-- Vulnerability scan import for Nessus, Rapid7, Qualys and generic CSV.
-- Findings register linked to ISM controls, with chapter/sub-chapter filters, status filters, severity, remediation actions, retests and risk acceptance.
-- Residual risk capture using a likelihood and impact matrix.
-- Certification readiness checks before signing.
-- SSP bundle export as a zip containing PDF, Excel workbook and boundary diagram image.
-- Versioned generated files with AWS S3 (IAM role + SSE-KMS), Azure Blob Storage (Managed Identity + User Delegation SAS) and R2 support.
-- Asymmetric HSM/KMS certification bundle signing via AWS KMS (RSA-3072) or Azure Key Vault (PS256).
-- Enterprise SAML 2.0 and OIDC Single Sign-On for Microsoft Entra ID, AWS IAM Identity Center and Okta with SAML2Int signed assertions, InResponseTo replay protection, domain ownership verification, group-to-role mapping, SSO-only lockdown and audited break-glass accounts.
-- Turnkey customer-tenant AWS Terraform (`deploy/aws/terraform/`) and Azure Bicep (`deploy/azure/bicep/`) IaC deployment packs with private networking, zero static keys, privilege-separated migration jobs, air-gapped mode and SIEM JSON audit streaming.
-- Tenant MFA, retention and reassessment policy settings.
-- Append-only audit log with search, filters, sorting and pagination.
+## Core Capabilities
 
-## IRAP and ISM Search Context
+1. **Six-Stage ISM Assurance Lifecycle**: Scoped assessment, system risk treatment, client-owned time-bound risk acceptance, versioned authorisation decisions, scheduled continuous monitoring, and material-change reassessment triggers with per-user IANA timezones.
+2. **Multi-Framework Packs & Custom Builder**: ACSC ISM (OSCAL imports & revision diff/migration), Essential Eight (ASD August 2024 per-criterion workpapers, test procedures, representative samples, versioned PDF reports), ISO/IEC 27001:2022, SOC 2 Type I/II, NIST SP 800-53, FedRAMP, PSPF, tenant-isolated CSV imports, and immutable tenant-authored custom frameworks.
+3. **Continuous Assurance Connectors & Evidence Reuse**: Role-only AWS Security Hub assurance connector, scheduled machine tests, common-control mappings, and assessor-approved same-client evidence reuse without copying objects.
+4. **Client-Controlled Trust Portal**: Immutable PUBLIC snapshots of signed assessment artefacts with verification links and expiring, audited PDF access grants.
+5. **Automated Security Questionnaires**: CSV, XLSX, DOCX, and PDF intake with assignments, accepted-evidence citations, Burl-assisted drafts, four-eyes approval, locked finalisation, and audited export.
+6. **Operational GRC Registers**: Client-owned versioned policies and attestations, personnel assurance, access reviews with remediation closure, and vendor risk monitoring.
+7. **ISO 27001 & SOC 2 Audit Readiness**: Stage 1 and Type I/II scope/period planning, owner-based preparation requirements, live gates, read-only auditor invitations, and timestamped SHA-256 hashed auditor evidence packages.
+8. **Burl AI Helper**: Amazon Bedrock-backed assistant with classified document RAG, Hermes memory, PDF evidence text extraction, and assessor-controlled ISM mapping suggestions (audited per request; never auto-approves controls).
+9. **Agent Automation & CLI**: Authenticated Streamable HTTP MCP server at `/api/mcp` with revocable tenant bearer tokens, plus a standalone .NET CLI.
+10. **Security Inputs & Artefacts**: React Flow boundary diagrams, Cloud IRAP inheritance (AWS/Azure/GCP up to PROTECTED), Microsoft 365 & Google Workspace CSV analysis, Nessus/Rapid7/Qualys vulnerability imports, CVE/SBOM workflows, 5x5 residual risk matrix, and signed SSP zip bundles (PDF, Excel workbook, boundary PNG).
 
-Useful terms for understanding OakAttest:
+## Enterprise SSO & SAML 2.0 / OIDC
 
-- IRAP assessment
-- IRAP assessor
-- open-source IRAP assessment software
-- ISM compliance tool
-- Australian Information Security Manual
-- ACSC ISM controls
-- System Security Plan
-- SSP Annex
-- Cloud controls matrix
-- Essential Eight
-- assessment boundary
-- evidence collection
-- security assessment report
-- authorisation package
-- OFFICIAL: Sensitive
-- PROTECTED
-- Australian Government cyber security
+- Supports Microsoft Entra ID, AWS IAM Identity Center, Okta, PingFederate, ADFS, and generic SAML 2.0 / OIDC IdPs.
+- SAML2Int enforcement: mandatory signed assertions, `InResponseTo` replay validation, 120s clock-skew timestamp validation, strict rejection of SHA-1 / 3DES deprecated algorithms, and Single Logout (SLO).
+- OIDC enforcement: PKCE S256 and mandatory `email_verified` claims.
+- Cross-tenant domain isolation: DB-managed providers start with `domainVerified: false`, require DNS TXT ownership proof (`_oakattest-sso.<domain>`) or Platform Admin air-gapped attestation (guarded against TOCTOU races with `FOR UPDATE` domain-snapshot checks), and resolve users atomically inside a native PostgreSQL transaction.
+- Zero-click-ops IaC bootstrap via `SSO_BOOTSTRAP_*`, group-to-role mapping (never auto-demotes sole `tenant_owner`), IdP MFA trust, `SSO_ENFORCE_ONLY=true` lockdown, and audited break-glass emails (`SSO_BREAK_GLASS_EMAILS`).
 
-## Intended Audience
+## Customer-Tenant AWS & Azure Deployment
 
-OakAttest is intended for:
+- **AWS Terraform (`deploy/aws/terraform/`)**: Private VPC, Internal ALB (TLS 1.3), multi-replica ECS Fargate (`RUN_MIGRATIONS=false`), dedicated one-shot migration task, RDS PostgreSQL 16 (TLS + KMS), S3 (SSE-KMS + Object Lock), AWS KMS RSA-3072 asymmetric bundle signing (`PS256`), CloudWatch Logs (`AUDIT_LOG_STDOUT=true`), zero static IAM keys.
+- **Azure Bicep (`deploy/azure/bicep/`)**: Private VNet, Azure Container Apps (Internal ingress, User-Assigned Managed Identity), Container Apps migration job, PostgreSQL Flexible Server (private DNS + TLS), Azure Blob Storage (Entra RBAC + cached User Delegation SAS), Azure Key Vault RSA-3072 asymmetric bundle signing (`PS256`), Log Analytics / Microsoft Sentinel.
+- **Operational Hardening**: `npm run deploy:preflight`, `/api/health/live` & `/api/health`, `AIR_GAPPED=true`, PostgreSQL advisory locks on migrations and cron, `TRUSTED_PROXY_COUNT` IP allowlisting, and multi-arch `linux/amd64,linux/arm64` GHCR images with SBOM and SLSA provenance.
 
-- ASD-registered IRAP assessor firms.
-- Lead assessors who manage engagements and certification artefacts.
-- Assessors who perform fieldwork, control review and evidence assessment.
-- Client administrators who coordinate participation for a specific engagement.
-- Client contributors who upload evidence and write implementation statements.
-- Read-only observers, peer reviewers and liaison stakeholders.
+## Canonical URLs
 
-## Important Qualification
-
-OakAttest does not claim that ASD certifies, endorses or approves a system. It helps assessor firms and clients collect and structure the artefacts that inform the relevant authorisation decision.
-
-## Repository
-
-Source code: https://github.com/jusso-dev/OakAttest
-
-Showcase site: https://jusso-dev.github.io/OakAttest/
+- Home: https://jusso-dev.github.io/OakAttest/
+- Enterprise Deployment: https://jusso-dev.github.io/OakAttest/enterprise-deployment.html
+- Enterprise SSO & SAML: https://jusso-dev.github.io/OakAttest/sso-saml.html
+- Privacy Policy: https://jusso-dev.github.io/OakAttest/privacy.html
+- Repository: https://github.com/jusso-dev/OakAttest

@@ -102,9 +102,9 @@ viewport captures so the README remains readable.
 </details>
 
 <details>
-  <summary><strong>ISM imports</strong></summary>
+  <summary><strong>Framework packs &amp; custom builder</strong></summary>
   <br />
-  <img src="docs/screenshots/05-ism-imports.png" alt="ISM imports" width="900" />
+  <img src="docs/screenshots/05-ism-imports.png" alt="Framework packs and custom builder" width="900" />
 </details>
 
 <details>
@@ -183,6 +183,48 @@ viewport captures so the README remains readable.
   <summary><strong>Burl PDF evidence mapping</strong></summary>
   <br />
   <img src="docs/screenshots/18-burl-pdf-evidence-mapping.png" alt="Burl mapping uploaded PDF evidence to ISM controls" width="900" />
+</details>
+
+<details>
+  <summary><strong>Enterprise SSO (SAML 2.0 &amp; OIDC)</strong></summary>
+  <br />
+  <img src="docs/screenshots/19-enterprise-sso.png" alt="Enterprise SSO SAML 2.0 and OIDC provider configuration" width="900" />
+</details>
+
+<details>
+  <summary><strong>Six-stage ISM assurance lifecycle</strong></summary>
+  <br />
+  <img src="docs/screenshots/20-assurance-lifecycle.png" alt="Six-stage ISM assurance lifecycle workspace" width="900" />
+</details>
+
+<details>
+  <summary><strong>Continuous assurance connectors &amp; evidence reuse</strong></summary>
+  <br />
+  <img src="docs/screenshots/21-connectors-evidence-reuse.png" alt="Continuous assurance connectors and evidence reuse" width="900" />
+</details>
+
+<details>
+  <summary><strong>Client-controlled Trust Portal</strong></summary>
+  <br />
+  <img src="docs/screenshots/22-trust-portal.png" alt="Client-controlled Trust Portal workspace" width="900" />
+</details>
+
+<details>
+  <summary><strong>Automated security questionnaires</strong></summary>
+  <br />
+  <img src="docs/screenshots/23-questionnaires.png" alt="Automated security questionnaires workspace" width="900" />
+</details>
+
+<details>
+  <summary><strong>Operational GRC registers</strong></summary>
+  <br />
+  <img src="docs/screenshots/24-operational-grc.png" alt="Operational GRC policies, personnel, access reviews and vendor risk" width="900" />
+</details>
+
+<details>
+  <summary><strong>ISO 27001 &amp; SOC 2 audit readiness</strong></summary>
+  <br />
+  <img src="docs/screenshots/25-audit-readiness.png" alt="ISO 27001 and SOC 2 audit readiness workspace" width="900" />
 </details>
 
 ## Core Capabilities

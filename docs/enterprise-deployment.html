@@ -555,10 +555,34 @@
               />
             </svg>
           </div>
+          <div class="diagram-mobile-stack" aria-label="Customer-tenant architecture layers">
+            <div class="diagram-mobile-layer">
+              <div class="diagram-mobile-kicker">1 · Identity &amp; Access</div>
+              <strong>Assessors, Clients &amp; Corporate IdP</strong>
+              <p>Microsoft Entra ID, AWS IAM Identity Center, or Okta via SAML 2.0 (SHA-256+) / OIDC over corporate VPN, Direct Connect, or ExpressRoute.</p>
+            </div>
+            <div class="diagram-mobile-arrow" aria-hidden="true">↓ TLS 1.3 private ingress</div>
+            <div class="diagram-mobile-layer">
+              <div class="diagram-mobile-kicker">2 · Private Ingress</div>
+              <strong>Internal ALB / Container Apps Ingress</strong>
+              <p>Private VPC/VNet endpoint with WAF, TLS 1.3 termination, and optional tenant IP allowlisting.</p>
+            </div>
+            <div class="diagram-mobile-arrow" aria-hidden="true">↓ Zero static cloud keys</div>
+            <div class="diagram-mobile-layer diagram-mobile-layer-accent">
+              <div class="diagram-mobile-kicker">3 · OakAttest Compute</div>
+              <strong>ECS Fargate / Azure Container Apps</strong>
+              <p>Multi-replica web tier (<code>RUN_MIGRATIONS=false</code>, IAM/Managed Identity) plus one-shot migration job using separated owner credentials.</p>
+            </div>
+            <div class="diagram-mobile-arrow" aria-hidden="true">↓ Private endpoints &amp; HSM</div>
+            <div class="diagram-mobile-layer">
+              <div class="diagram-mobile-kicker">4 · Customer Data Boundary</div>
+              <strong>PostgreSQL + Object Storage + KMS/Key Vault + SIEM</strong>
+              <p>Private TLS Postgres (RLS + append-only audit role), S3 Object Lock or Entra RBAC Azure Blob, AWS KMS RSA-3072 / Azure Key Vault PS256 signing, and <code>AUDIT_LOG_STDOUT=true</code> streaming to CloudWatch / Sentinel.</p>
+            </div>
+          </div>
           <figcaption class="diagram-caption">
             Customer-tenant isolation boundary. Web replicas never hold database owner credentials,
-            storage account shared keys, or exportable private signing keys. Swipe horizontally on
-            narrow viewports to inspect every tier.
+            storage account shared keys, or exportable private signing keys.
           </figcaption>
         </figure>
       </section>
