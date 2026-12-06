@@ -218,6 +218,13 @@
       "when": 1790001800000,
       "tag": "0030_enterprise_sso",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790001900000,
+      "tag": "0031_better_auth_1_7_schema",
+      "breakpoints": true
     }
   ]
 }

@@ -53,7 +53,7 @@ export const accounts = pgTable(
     id: uuidv7(),
     userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     providerId: text('provider_id').notNull(),
-    issuer: text('issuer').notNull(),
+    issuer: text('issuer'),
     accountId: text('account_id').notNull(),
     accessToken: text('access_token'),
     refreshToken: text('refresh_token'),
@@ -66,7 +66,7 @@ export const accounts = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('accounts_issuer_account_uq').on(t.issuer, t.accountId),
+    uniqueIndex('accounts_provider_account_uq').on(t.providerId, t.accountId),
     index('accounts_user_idx').on(t.userId),
   ],
 );
@@ -118,6 +118,7 @@ export const verificationTokens = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('verification_tokens_identifier_idx').on(t.identifier),
@@ -135,6 +136,8 @@ export const twoFactor = pgTable(
     secret: text('secret').notNull(),
     backupCodes: text('backup_codes').notNull(),
     verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('two_factor_user_uq').on(t.userId)],
