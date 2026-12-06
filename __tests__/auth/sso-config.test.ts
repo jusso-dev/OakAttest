@@ -4,6 +4,8 @@ import {
   buildHardenedOidcConfig,
   buildHardenedSamlConfig,
   buildSamlServiceProviderUrls,
+  computeDomainVerificationToken,
+  dnsVerificationRecordForDomain,
   emailMatchesAllowedDomains,
   extractGroupsFromClaims,
   inspectSamlCertificate,
@@ -213,5 +215,16 @@ describe('Enterprise SSO & SAML configuration security', () => {
     expect(loaded?.allowedDomains).toEqual(['customer.gov.au']);
     expect(loaded?.groupRoleMapping).toEqual({ 'grp-1': 'tenant_owner' });
     expect(loaded?.samlConfig?.wantAssertionsSigned).toBe(true);
+  });
+
+  it('derives deterministic tenant-scoped DNS TXT domain verification tokens', () => {
+    const t1 = dnsVerificationRecordForDomain('tenant-a', 'Agency.Gov.AU', 'test-secret-key-32-chars-minimum!!');
+    const t2 = dnsVerificationRecordForDomain('tenant-b', 'agency.gov.au', 'test-secret-key-32-chars-minimum!!');
+    expect(t1.host).toBe('_oakattest-sso.agency.gov.au');
+    expect(t1.value).toMatch(/^oakattest-domain-verify=[a-f0-9]{32}$/);
+    expect(t1.value).not.toBe(t2.value);
+    expect(
+      computeDomainVerificationToken('tenant-a', 'agency.gov.au', 'test-secret-key-32-chars-minimum!!'),
+    ).toBe(t1.value);
   });
 });

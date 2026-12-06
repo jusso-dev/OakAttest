@@ -490,6 +490,36 @@ export function maskSecretValue(value: string | undefined | null): string | null
 }
 
 /**
+ * Computes a deterministic, unforgeable per-tenant domain verification token
+ * used for DNS TXT ownership proof (`_oakattest-sso.<domain>`).
+ */
+export function computeDomainVerificationToken(
+  tenantId: string,
+  domain: string,
+  secret: string = process.env.BETTER_AUTH_SECRET || 'dev-insecure-please-set-BETTER_AUTH_SECRET',
+): string {
+  const normalized = normalizeDomain(domain);
+  const digest = crypto
+    .createHmac('sha256', secret)
+    .update(`oakattest-sso-domain-verify:${tenantId}:${normalized}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `oakattest-domain-verify=${digest}`;
+}
+
+export function dnsVerificationRecordForDomain(
+  tenantId: string,
+  domain: string,
+  secret?: string,
+): { host: string; value: string } {
+  const normalized = normalizeDomain(domain);
+  return {
+    host: `_oakattest-sso.${normalized}`,
+    value: computeDomainVerificationToken(tenantId, normalized, secret),
+  };
+}
+
+/**
  * Loads an optional environment-bootstrapped enterprise SSO provider so
  * Terraform / Bicep / ECS / Azure Container Apps deployments can launch
  * pre-integrated with Microsoft Entra ID or AWS IAM Identity Center with

@@ -127,6 +127,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: 'pg',
     usePlural: false,
+    transaction: true,
     schema: {
       user: users,
       session: sessions,
@@ -240,6 +241,12 @@ export const auth = betterAuth({
             throw APIError.from('FORBIDDEN', {
               message: 'This SSO provider has been disabled by your organisation.',
               code: 'SSO_PROVIDER_DISABLED',
+            });
+          }
+          if (matched && !matched.domainVerified) {
+            throw APIError.from('FORBIDDEN', {
+              message: 'Domain ownership must be verified before signing in with this SSO provider.',
+              code: 'SSO_DOMAIN_UNVERIFIED',
             });
           }
         } else if (email || domain) {
@@ -415,7 +422,7 @@ export const auth = betterAuth({
       providersLimit: 0,
       provisionUserOnEveryLogin: true,
       domainVerification: {
-        enabled: process.env.SSO_REQUIRE_DNS_DOMAIN_VERIFICATION === 'true',
+        enabled: true,
       },
       schema: {
         ssoProvider: {
@@ -429,6 +436,12 @@ export const auth = betterAuth({
             domainVerified: 'domain_verified',
             oidcConfig: 'oidc_config',
             samlConfig: 'saml_config',
+          },
+          additionalFields: {
+            displayName: { type: 'string', fieldName: 'display_name', required: false },
+            allowedDomains: { type: 'json', fieldName: 'allowed_domains', required: false },
+            enabled: { type: 'boolean', fieldName: 'enabled', required: false },
+            jitProvisioning: { type: 'boolean', fieldName: 'jit_provisioning', required: false },
           },
         },
       },
@@ -444,7 +457,7 @@ export const auth = betterAuth({
         wantLogoutRequestSigned: true,
         wantLogoutResponseSigned: true,
       },
-      resolveUser: async (input) => {
+      resolveUser: async (input, context) => {
         const email = input.providerUser.email?.trim().toLowerCase();
         if (!email) {
           return {
@@ -454,8 +467,51 @@ export const auth = betterAuth({
           };
         }
 
-        const provider = await findSsoProviderById(input.providerId);
-        if (!provider || !provider.enabled) {
+        // Resolve provider inside the native transaction for persisted rows so
+        // domain verification, enabled status, and account linking share one
+        // atomic snapshot.
+        let allowedDomains: string[] = [];
+        let displayName = input.providerId;
+        let enabled = false;
+        let domainVerified = false;
+        let jitProvisioning = false;
+
+        if (input.providerReference.source.type === 'persisted') {
+          const persisted = await context.database.findOne<{
+            id: string;
+            providerId: string;
+            displayName?: string;
+            domain: string;
+            allowedDomains?: string[] | null;
+            domainVerified?: boolean;
+            enabled?: boolean;
+            jitProvisioning?: boolean;
+          }>({
+            model: 'ssoProvider',
+            where: [{ field: 'id', value: input.providerReference.source.recordId }],
+          });
+          if (persisted) {
+            displayName = persisted.displayName || persisted.providerId;
+            enabled = persisted.enabled !== false;
+            domainVerified = Boolean(persisted.domainVerified);
+            jitProvisioning = Boolean(persisted.jitProvisioning);
+            allowedDomains =
+              Array.isArray(persisted.allowedDomains) && persisted.allowedDomains.length > 0
+                ? persisted.allowedDomains
+                : [persisted.domain];
+          }
+        } else {
+          const configured = await findSsoProviderById(input.providerId);
+          if (configured) {
+            displayName = configured.displayName;
+            enabled = configured.enabled;
+            domainVerified = configured.domainVerified;
+            jitProvisioning = configured.jitProvisioning;
+            allowedDomains = configured.allowedDomains;
+          }
+        }
+
+        if (!enabled) {
           return {
             action: 'reject',
             code: 'SSO_PROVIDER_DISABLED',
@@ -463,19 +519,29 @@ export const auth = betterAuth({
           };
         }
 
-        // Critical cross-tenant security boundary: an IdP registered for
-        // tenant A's domain can NEVER authenticate or link a user on another
-        // organisation's domain.
-        if (!emailMatchesAllowedDomains(email, provider.allowedDomains)) {
+        // Prevent cross-tenant account takeover: persisted providers must prove
+        // domain ownership (DNS TXT or platform-admin air-gapped attestation)
+        // before authenticating or linking any user account.
+        if (!domainVerified) {
           return {
             action: 'reject',
-            code: 'SSO_DOMAIN_MISMATCH',
-            message: `Email domain is not authorised for ${provider.displayName}.`,
+            code: 'SSO_DOMAIN_UNVERIFIED',
+            message: `Domain ownership has not been verified for ${displayName}.`,
           };
         }
 
-        // For OIDC, require verified email claim unless linking an existing
-        // domain-matched user via a trusted enterprise tenant IdP.
+        // Critical cross-tenant security boundary: an IdP registered for
+        // tenant A's domain can NEVER authenticate or link a user on another
+        // organisation's domain.
+        if (!emailMatchesAllowedDomains(email, allowedDomains)) {
+          return {
+            action: 'reject',
+            code: 'SSO_DOMAIN_MISMATCH',
+            message: `Email domain is not authorised for ${displayName}.`,
+          };
+        }
+
+        // For OIDC, require verified email claim from the identity provider.
         if (input.protocol === 'oidc' && !input.providerUser.emailVerified) {
           return {
             action: 'reject',
@@ -484,15 +550,14 @@ export const auth = betterAuth({
           };
         }
 
-        const [existingUser] = await db
-          .select({
-            id: users.id,
-            banned: users.banned,
-            disabledAt: users.disabledAt,
-          })
-          .from(users)
-          .where(eq(users.email, email))
-          .limit(1);
+        const existingUser = await context.database.findOne<{
+          id: string;
+          banned?: boolean | null;
+          disabledAt?: Date | string | null;
+        }>({
+          model: 'user',
+          where: [{ field: 'email', value: email }],
+        });
 
         if (existingUser) {
           if (existingUser.banned || existingUser.disabledAt) {
@@ -509,7 +574,7 @@ export const auth = betterAuth({
           };
         }
 
-        if (!provider.jitProvisioning && !(await emailHasOpenInvite(email))) {
+        if (!jitProvisioning && !(await emailHasOpenInvite(email))) {
           return {
             action: 'reject',
             code: 'SSO_JIT_DISABLED',

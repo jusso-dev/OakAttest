@@ -5,15 +5,18 @@ import { and, eq, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 import { db } from '@/lib/db/client';
 import { ssoProviders } from '@/db/schema/auth';
 import { auditLog } from '@/db/schema/audit';
 import { requireSession } from '@/lib/auth/session';
+import { isPlatformAdmin } from '@/lib/auth/platform';
 import { requirePermission } from '@/lib/rbac/require';
 import { ACTIONS } from '@/lib/rbac/matrix';
 import {
   buildHardenedOidcConfig,
   buildHardenedSamlConfig,
+  dnsVerificationRecordForDomain,
   isValidDomain,
   parseDomainList,
   parseGroupRoleMappingText,
@@ -191,6 +194,20 @@ export async function saveSsoProvider(input: z.infer<typeof createOrUpdateSsoSch
 
   await db.transaction(async (tx) => {
     if (data.id) {
+      const [current] = await tx
+        .select({
+          domainVerified: ssoProviders.domainVerified,
+          allowedDomains: ssoProviders.allowedDomains,
+        })
+        .from(ssoProviders)
+        .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)))
+        .limit(1);
+      if (!current) throw new Error('SSO provider not found.');
+
+      const previousDomains = [...(current.allowedDomains ?? [])].sort().join(',');
+      const nextDomains = [...allowedDomains].sort().join(',');
+      const preserveVerified = current.domainVerified && previousDomains === nextDomains;
+
       const [updated] = await tx
         .update(ssoProviders)
         .set({
@@ -199,6 +216,7 @@ export async function saveSsoProvider(input: z.infer<typeof createOrUpdateSsoSch
           issuer,
           domain: primaryDomain,
           allowedDomains,
+          domainVerified: preserveVerified,
           enabled: data.enabled,
           enforceSso: data.enforceSso,
           jitProvisioning: data.jitProvisioning,
@@ -226,7 +244,10 @@ export async function saveSsoProvider(input: z.infer<typeof createOrUpdateSsoSch
         issuer,
         domain: primaryDomain,
         allowedDomains,
-        domainVerified: true,
+        // Never mark a tenant-registered domain verified until DNS TXT or
+        // platform-admin ownership proof succeeds (prevents cross-tenant
+        // account linking takeover).
+        domainVerified: false,
         enabled: data.enabled,
         enforceSso: data.enforceSso,
         jitProvisioning: data.jitProvisioning,
@@ -334,4 +355,87 @@ export async function deleteSsoProvider(input: z.infer<typeof deleteSchema>) {
 
   revalidatePath('/admin/sso');
   return { ok: true };
+}
+
+const verifyDomainSchema = z.object({
+  tenantId: z.string().uuid(),
+  id: z.string().uuid(),
+  method: z.enum(['dns', 'platform_admin']).default('dns'),
+});
+
+/**
+ * Verifies domain control for a tenant SSO provider before it can authenticate
+ * users or link existing accounts. Supports DNS TXT verification
+ * (`_oakattest-sso.<domain>`) and Platform Admin attestation for air-gapped
+ * single-customer VPC/VNet deployments.
+ */
+export async function verifySsoProviderDomain(input: z.infer<typeof verifyDomainSchema>) {
+  const session = await requireSession();
+  const data = verifyDomainSchema.parse(input);
+  await requirePermission(ACTIONS.tenantManageSso, {
+    userId: session.user.id,
+    tenantId: data.tenantId,
+  });
+
+  const [provider] = await db
+    .select()
+    .from(ssoProviders)
+    .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)))
+    .limit(1);
+  if (!provider) throw new Error('SSO provider not found.');
+
+  const domains =
+    Array.isArray(provider.allowedDomains) && provider.allowedDomains.length > 0
+      ? provider.allowedDomains
+      : [provider.domain];
+
+  if (data.method === 'platform_admin') {
+    if (!(await isPlatformAdmin(session.user.id))) {
+      throw new Error('Only a platform administrator can attest domain ownership without DNS.');
+    }
+  } else {
+    for (const domain of domains) {
+      const expected = dnsVerificationRecordForDomain(data.tenantId, domain);
+      let txtRecords: string[][] = [];
+      try {
+        txtRecords = await dns.resolveTxt(expected.host);
+      } catch {
+        throw new Error(
+          `DNS TXT lookup failed for ${expected.host}. Publish "${expected.value}" and retry.`,
+        );
+      }
+      const flattened = txtRecords.map((chunks) => chunks.join('').trim());
+      if (!flattened.includes(expected.value)) {
+        throw new Error(
+          `Expected TXT record "${expected.value}" at ${expected.host}, but no matching record was found.`,
+        );
+      }
+    }
+  }
+
+  const hdrs = await headers();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(ssoProviders)
+      .set({ domainVerified: true, updatedAt: new Date() })
+      .where(and(eq(ssoProviders.id, data.id), eq(ssoProviders.tenantId, data.tenantId)));
+    await tx.insert(auditLog).values({
+      tenantId: data.tenantId,
+      actorType: 'user',
+      actorUserId: session.user.id,
+      actorIp: clientIpFromHeaders(hdrs),
+      actorUserAgent: hdrs.get('user-agent'),
+      action: 'tenant.sso_provider.domain_verified',
+      resourceType: 'sso_provider',
+      resourceId: provider.id,
+      afterJson: {
+        providerId: provider.providerId,
+        domains,
+        method: data.method,
+      } as never,
+    });
+  });
+
+  revalidatePath('/admin/sso');
+  return { ok: true, method: data.method };
 }

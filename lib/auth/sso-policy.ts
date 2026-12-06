@@ -27,6 +27,7 @@ export type ResolvedSsoProvider = {
   protocol: SsoProtocol;
   domain: string;
   allowedDomains: string[];
+  domainVerified: boolean;
   enabled: boolean;
   enforceSso: boolean;
   jitProvisioning: boolean;
@@ -57,6 +58,7 @@ function mapDbRow(row: typeof ssoProviders.$inferSelect): ResolvedSsoProvider {
     protocol: row.protocol === 'oidc' ? 'oidc' : 'saml',
     domain: normalizeDomain(row.domain),
     allowedDomains,
+    domainVerified: row.domainVerified,
     enabled: row.enabled,
     enforceSso: row.enforceSso,
     jitProvisioning: row.jitProvisioning,
@@ -81,6 +83,7 @@ function getEnvResolvedProvider(): ResolvedSsoProvider | null {
       protocol: env.protocol,
       domain: env.domain,
       allowedDomains: env.allowedDomains,
+      domainVerified: true,
       enabled: true,
       enforceSso: env.enforceSso,
       jitProvisioning: env.jitProvisioning,
@@ -125,7 +128,7 @@ export async function findActiveSsoProviderByDomain(
   const rows = await db
     .select()
     .from(ssoProviders)
-    .where(eq(ssoProviders.enabled, true));
+    .where(and(eq(ssoProviders.enabled, true), eq(ssoProviders.domainVerified, true)));
 
   const match = rows.find((row) => {
     const mapped = mapDbRow(row);

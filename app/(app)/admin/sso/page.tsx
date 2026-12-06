@@ -3,12 +3,14 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db/client';
 import { ssoProviders } from '@/db/schema/auth';
 import { requirePageSession } from '@/lib/auth/session';
+import { isPlatformAdmin } from '@/lib/auth/platform';
 import { resolveActiveTenant } from '@/lib/auth/active-tenant';
 import { requirePermission, PermissionDeniedError } from '@/lib/rbac/require';
 import { ACTIONS } from '@/lib/rbac/matrix';
 import {
   buildSamlServiceProviderUrls,
   daysUntilCertificateExpiry,
+  dnsVerificationRecordForDomain,
   isGlobalSsoOnlyEnforced,
   loadEnvBootstrapSsoProvider,
   maskSecretValue,
@@ -34,10 +36,10 @@ export default async function AdminSsoPage() {
   }
 
   const baseUrl = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
-  const rows = await db
-    .select()
-    .from(ssoProviders)
-    .where(eq(ssoProviders.tenantId, tenant.tenantId));
+  const [rows, platformAdmin] = await Promise.all([
+    db.select().from(ssoProviders).where(eq(ssoProviders.tenantId, tenant.tenantId)),
+    isPlatformAdmin(session.user.id),
+  ]);
 
   const providers: SsoProviderSummary[] = rows.map((row) => {
     let oidcClientId: string | null = null;
@@ -68,6 +70,11 @@ export default async function AdminSsoPage() {
       }
     }
 
+    const allowedDomains =
+      Array.isArray(row.allowedDomains) && row.allowedDomains.length > 0
+        ? row.allowedDomains
+        : [row.domain];
+
     return {
       id: row.id,
       providerId: row.providerId,
@@ -75,10 +82,11 @@ export default async function AdminSsoPage() {
       protocol: row.protocol === 'oidc' ? 'oidc' : 'saml',
       issuer: row.issuer,
       domain: row.domain,
-      allowedDomains:
-        Array.isArray(row.allowedDomains) && row.allowedDomains.length > 0
-          ? row.allowedDomains
-          : [row.domain],
+      allowedDomains,
+      domainVerified: row.domainVerified,
+      dnsVerificationRecords: allowedDomains.map((d) =>
+        dnsVerificationRecordForDomain(tenant.tenantId, d),
+      ),
       enabled: row.enabled,
       enforceSso: row.enforceSso,
       jitProvisioning: row.jitProvisioning,
@@ -202,6 +210,7 @@ export default async function AdminSsoPage() {
         tenantId={tenant.tenantId}
         baseUrl={baseUrl}
         providers={providers}
+        isPlatformAdmin={platformAdmin}
       />
     </div>
   );

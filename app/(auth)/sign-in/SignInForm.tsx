@@ -244,6 +244,8 @@ function formatSsoError(code: string): string {
   switch (code) {
     case 'SSO_DOMAIN_MISMATCH':
       return 'Your email domain is not authorised for the selected identity provider.';
+    case 'SSO_DOMAIN_UNVERIFIED':
+      return 'Domain ownership has not been verified for this enterprise SSO provider yet.';
     case 'SSO_JIT_DISABLED':
       return 'Your account is not provisioned in this workspace. Ask an administrator for an invitation.';
     case 'SSO_PROVIDER_DISABLED':

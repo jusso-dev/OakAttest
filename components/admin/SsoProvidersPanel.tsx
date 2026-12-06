@@ -6,7 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { deleteSsoProvider, saveSsoProvider, toggleSsoProvider } from '@/app/actions/sso';
+import {
+  deleteSsoProvider,
+  saveSsoProvider,
+  toggleSsoProvider,
+  verifySsoProviderDomain,
+} from '@/app/actions/sso';
 import { SSO_PRESETS } from '@/lib/auth/sso-presets';
 
 export type SsoProviderSummary = {
@@ -17,6 +22,8 @@ export type SsoProviderSummary = {
   issuer: string;
   domain: string;
   allowedDomains: string[];
+  domainVerified: boolean;
+  dnsVerificationRecords: Array<{ host: string; value: string }>;
   enabled: boolean;
   enforceSso: boolean;
   jitProvisioning: boolean;
@@ -43,10 +50,12 @@ export function SsoProvidersPanel({
   tenantId,
   baseUrl,
   providers,
+  isPlatformAdmin = false,
 }: {
   tenantId: string;
   baseUrl: string;
   providers: SsoProviderSummary[];
+  isPlatformAdmin?: boolean;
 }) {
   const router = useRouter();
   const [presetId, setPresetId] = useState<string>('entra-saml');
@@ -168,6 +177,21 @@ export function SsoProvidersPanel({
     }
   }
 
+  async function handleVerify(id: string, method: 'dns' | 'platform_admin') {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await verifySsoProviderDomain({ tenantId, id, method });
+      setNotice('Domain ownership verified. Enterprise SSO sign-in is now active for this provider.');
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message || 'Domain verification failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDelete(id: string, name: string) {
     if (!window.confirm(`Remove SSO provider "${name}"? Users on its domain will no longer be able to sign in through it.`)) {
       return;
@@ -220,6 +244,15 @@ export function SsoProvidersPanel({
                         }`}
                       >
                         {p.enabled ? 'Active' : 'Disabled'}
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 text-xs font-medium ${
+                          p.domainVerified
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-amber-100 text-amber-950'
+                        }`}
+                      >
+                        {p.domainVerified ? 'Domain verified' : 'Domain verification required'}
                       </span>
                       {p.enforceSso && (
                         <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-950">
@@ -312,6 +345,41 @@ export function SsoProvidersPanel({
                       : 'Invite-only (existing/invited users)'}
                   </p>
                 </div>
+
+                {!p.domainVerified && (
+                  <div className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                    <p className="font-semibold">
+                      Verify domain ownership before sign-in and account linking are enabled:
+                    </p>
+                    {p.dnsVerificationRecords.map((rec) => (
+                      <p key={rec.host} className="font-mono break-all">
+                        TXT <strong>{rec.host}</strong> = {rec.value}
+                      </p>
+                    ))}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleVerify(p.id, 'dns')}
+                      >
+                        Verify DNS TXT
+                      </Button>
+                      {isPlatformAdmin && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => handleVerify(p.id, 'platform_admin')}
+                        >
+                          Attest domain (Platform Admin / Air-gapped)
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
